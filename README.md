@@ -31,7 +31,7 @@ AgriBuddy/
 ```
 
 
-# Steps to set up PostgresDB
+# Set up Postgres
 
 1. Install PostgreSQL
 ```
