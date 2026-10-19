@@ -5,16 +5,7 @@ Dependencies:
 - pgadmin4
 - PostgreSQL
 
-
-
-```
-brew install --cask pgadmin4
-brew install postgresql@16
-```
-
-
-
-# Directory structure
+# Project structure
 ```
 AgriBuddy/
  |-alembic.ini     # Created by Alembic initialization
