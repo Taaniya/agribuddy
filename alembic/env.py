@@ -10,16 +10,8 @@
 # single line of code changes.
 
 
-from logging.config import fileConfig
-
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
-
-from alembic import context
-
 import os
-import models
-from database import Base              # 1. Import your Base metadata from models.py
+from db.connection import Base              # 1. Import your Base metadata from models.py
 from sqlalchemy import pool
 from alembic import context
 from dotenv import load_dotenv

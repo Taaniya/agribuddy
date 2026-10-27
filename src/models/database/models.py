@@ -3,7 +3,7 @@ from sqlalchemy import Column, String, DateTime, ForeignKey, Text, Enum, Index
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-from database import Base
+from db.connection import Base
 
 
 class MessageRole(enum.Enum):

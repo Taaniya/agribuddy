@@ -76,6 +76,8 @@ To parse documents containing Hindi (such as PDFs, scanned pages, or structured 
 * Set up vLLM in MacBook - https://docs.vllm.ai/projects/vllm-metal/en/latest/installation/#building-documentation
 * Use this to serve Qwen3 models for embeddings, LLM and reranking
 * Serve Qwen3 with vLLM in local - https://huggingface.co/Qwen/Qwen3-235B-A22B
+* Use this to present system architecture - https://github.com/infiniflow/ragflow#-system-architecture
+
 
 # Development Tracker
 
