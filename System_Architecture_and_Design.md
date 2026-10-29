@@ -1,7 +1,29 @@
 
 # System Architecture
 
+Tech stack by functional layers to show exactly how data and inference flow through the system:
+* **Document Parsing & Ingestion:** Docling — Used for high-fidelity document parsing, layout analysis, and chunk-ready text extraction.
+* **Orchestration & Data Framework:** LlamaIndex — Manages the RAG pipeline data workflow, including data ingestion, node parsing, index management, and query routing.
+* **Vector Embeddings:** Qwen-3 (Embedding Model) — Generates high-density semantic vector representations of text chunks for indexing and retrieval.
+* **Local Inference & Model Serving:** Ollama — Serves as the orchestration layer for running, managing, and containerizing local LLMs and embedding models.
+* **Large Language Model (LLM):** Qwen-3 (4-bit Quantized) — A resource-optimized, quantized local LLM utilized for synthesis, reasoning, and generating the final response.
+
+## Core architectural advantages: -
+
+* **Local-First & Privacy-Centric:** All embedding generation and LLM inference happen locally via Ollama, ensuring no proprietary data leaves the infrastructure boundary. 
+* **Resource-Optimized Inference:** Utilizing a 4-bit quantized Qwen-3 model significantly reduces VRAM footprint and hardware requirements while maintaining high response accuracy. 
+* **Advanced Layout Parsing:** Docling provides structural layout awareness (tables, headers, hierarchy) during extraction, preventing loss of context during chunking.
+
 ## Ingestion
+
+### Parsing with `Docling`
+Provides an elegant, out-of-the-box pipeline that handles scanned elements, recovers the text buried inside diagrams, and seamlessly structures everything into Markdown chunks for your vector database.
+
+## LLM Choice
+
+LLM - 8B Qwen 3 model optimized for 4-bit local execution
+
+
 
 ---
 
