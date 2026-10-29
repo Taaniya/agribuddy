@@ -115,6 +115,7 @@ Done -
 * Updated documentation with key design decisions for choosing Docling parser, Qwen3 LLM and Ollama inference server for running this app in local.
 
 Next steps -
+* Set up ingestion layer - parser, chunking and indexing chunks in local vector DB
 * Create project FE and BE directory 
 * Set up Interface json - input for BE, conversational bot, retriever. 
 * Set up pydantic models. 
