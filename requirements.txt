@@ -14,3 +14,7 @@ llama-index
 # LLM
 openai
 ollama
+
+# Testing
+pytest
+pytest-asyncio
