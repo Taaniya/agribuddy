@@ -99,3 +99,39 @@ alembic upgrade head
 
 ```
 
+## Set up LLM service
+
+1. Install [Ollama](https://ollama.com/download)
+* Mac / Linux
+```
+curl -fsSL https://ollama.com/install.sh | sh
+```
+
+* Windows / Powershell
+```
+irm https://ollama.com/install.ps1 | iex
+```
+
+2. Download the [qwen3:8b](https://ollama.com/library/qwen3:8b) model, optimized for 4-bit local execution, from Ollama's online model registry into local machine
+```
+ollama pull qwen3:8b
+```
+
+* By default, Ollama pulls the Optimized Variant: 4-bit quantized (Q4_K_M) GGUF file, roughly 4.8 GB in size.(Quantization compresses the model size so it runs efficiently without exhausting your local machine's RAM. 
+* Caches the Model Locally: It saves the model files inside your local directory (~/.ollama/models/). Once downloaded, you never need an internet connection to run this model again.
+
+3. Start the Ollama server daemon manually by running below command in terminal or launch the application manually from installed applications in your local machine.
+
+```
+ollama serve
+```
+
+4. Test by querying local server with below request
+
+```
+curl http://localhost:11434/api/generate -d '{
+  "model": "qwen3:8b",
+  "prompt": "what is Ollama?",
+  "stream": false
+}'
+```
