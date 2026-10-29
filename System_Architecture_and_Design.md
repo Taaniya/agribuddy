@@ -113,10 +113,11 @@ Done -
 * Set up LLM inference and serving layer
 * Installed docling
 * Updated documentation with key design decisions for choosing Docling parser, Qwen3 LLM and Ollama inference server for running this app in local.
+* Create project FE and BE directory - Done (high level)
 
-Next steps -
-* Set up ingestion layer - parser, chunking and indexing chunks in local vector DB
-* Create project FE and BE directory 
+* Next steps -
+* Set up ingestion layer - parser, chunking and indexing chunks in local vector DB - 1 - 1.5d
+ 
 * Set up Interface json - input for BE, conversational bot, retriever. 
 * Set up pydantic models. 
 * Set up UI with 2 buttons - set up (to ingest documents & set up vector and BM25 index), reset to delete the indices from weaviate DB 
