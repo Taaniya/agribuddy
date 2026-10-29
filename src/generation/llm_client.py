@@ -32,6 +32,7 @@ class LLMChatMessage(BaseModel):
 
 class OllamaLLMClientManager:
     def __init__(self):
+        # OpenAI-Compatible API
         #  Instantiate a single client instance to reuse connection pools efficiently
         self.aclient = AsyncOpenAI(
             base_url=OLLAMA_BASE_URL,
