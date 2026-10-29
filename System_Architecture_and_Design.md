@@ -109,6 +109,10 @@ Done -
 * Set up PostGres in local, created DB, tables with schema in codebase
 * Setup up with alembic
 * Create requirements.txt 
+* Create LLM client
+* Set up LLM inference and serving layer
+* Installed docling
+* Updated documentation with key design decisions for choosing Docling parser, Qwen3 LLM and Ollama inference server for running this app in local.
 
 Next steps -
 * Create project FE and BE directory 
