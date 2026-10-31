@@ -4,6 +4,7 @@ Dependencies:
 - Python 3.11
 - pgadmin4
 - PostgreSQL
+- Docker
 
 # Project structure
 ```

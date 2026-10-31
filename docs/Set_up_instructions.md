@@ -135,3 +135,17 @@ curl http://localhost:11434/api/generate -d '{
   "stream": false
 }'
 ```
+
+## Set up Docker
+References - 
+* https://docs.docker.com/get-started/get-docker/
+* [Steps to install Docker for Mac](https://docs.docker.com/desktop/setup/install/mac-install/)
+
+## Set up Weaviate
+
+Run below command to start Weaviate instance inside docker container
+```
+docker compose up -d
+```
+Reference -
+* https://docs.weaviate.io/weaviate/quickstart/local
