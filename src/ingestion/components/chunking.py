@@ -1,0 +1,69 @@
+import json
+import logging
+from typing import Any, Dict, List
+
+from docling.chunking import HybridChunker
+from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTokenizer
+from llama_index.core.schema import BaseNode
+from llama_index.node_parser.docling import DoclingNodeParser
+
+from src.ingestion.base.node_transformer import BaseNodeTransformer
+from src.config import settings
+
+logger = logging.getLogger(__name__)
+
+def build_docling_node_parser(max_tokens: int = 512) -> DoclingNodeParser:
+    """Factory for Layout-aware DoclingNodeParser using HybridChunker"""
+    tokenizer = HuggingFaceTokenizer(max_tokens=max_tokens)
+    chunker = HybridChunker(tokenizer=tokenizer, merge_peers=True)
+    return DoclingNodeParser(chunker=chunker)
+
+
+class AgriMetadataSanitizer(BaseNodeTransformer):
+    """
+    Flattens nested Docling provenance metadata into Weaviate-compatible
+    primitive types (str, int, float, bool) and injects domain tags.
+    """
+
+    domain_tag: str = settings.domain_tag
+
+    def __call__(self, nodes: List[BaseNode], **kwargs: Any) -> List[BaseNode]:
+        for node in nodes:
+            clean_meta: Dict[str, Any] = {
+                "domain": self.domain_tag,
+                "source_file": str(node.metadata.get("file_name", "unknown")),
+            }
+
+            # Extract page number from Docling provenance items if available
+            doc_items = node.metadata.get("doc_items", [])
+            if doc_items and isinstance(doc_items, list):
+                first_prov = doc_items[0].get("prov", [])
+                if first_prov and isinstance(first_prov, list):
+                    clean_meta["page_number"] = int(first_prov[0].get("page_no", 0))
+
+            # Serialize headings list into a searchable string for BM25 hybrid boost
+            headings = node.metadata.get("headings", [])
+            if headings and isinstance(headings, list):
+                clean_meta["section_hierarchy"] = " > ".join(str(h) for h in headings)
+
+            # Convert binary_hash or complex origin dicts safely
+            origin = node.metadata.get("origin", {})
+            if isinstance(origin, dict) and "binary_hash" in origin:
+                clean_meta["document_hash"] = str(origin["binary_hash"])
+
+            # Preserve any remaining primitive metadata keys
+            for key, value in node.metadata.items():
+                if key not in clean_meta and isinstance(value, (str, int, float, bool)):
+                    clean_meta[key] = value
+                elif key not in clean_meta and value is not None:
+                    # Fallback JSON serialization for complex structures
+                    clean_meta[f"{key}_json"] = json.dumps(value, default=str)
+
+            node.metadata = clean_meta
+            # Exclude serialized JSON fields from LLM/Embedding context to save tokens
+            node.excluded_embed_metadata_keys = [
+                k for k in clean_meta if k.endswith("_json") or k == "document_hash"
+            ]
+            node.excluded_llm_metadata_keys = list(node.excluded_embed_metadata_keys)
+
+        return nodes

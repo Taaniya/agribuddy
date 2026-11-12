@@ -1,6 +1,7 @@
 
 python-dotenv==1.2.1
 pydantic==2.13.5
+pydantic-settings>=2.2.0
 
 # Database
 sqlalchemy==2.0.55
@@ -11,6 +12,12 @@ psycopg2-binary==2.9.12
 docling==2.69.1
 llama-index==0.14.16
 weaviate-client==4.18.3
+llama-index-core==0.14.16
+llama-index-readers-docling>=0.3.0
+llama-index-node-parser-docling>=0.5.0
+llama-index-vector-stores-weaviate>=1.2.0
+llama-index-embeddings-ollama>=0.5.0
+tenacity>=9.0.0
 
 # LLM
 openai==2.48.0
@@ -19,3 +26,7 @@ ollama==0.6.3
 # Testing
 pytest==8.4.2
 pytest-asyncio==1.2.0
+
+
+
+

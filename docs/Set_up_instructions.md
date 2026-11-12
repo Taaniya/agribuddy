@@ -99,7 +99,7 @@ alembic upgrade head
 
 ```
 
-## Set up LLM service
+## Set up Embedding and LLM service
 
 1. Install [Ollama](https://ollama.com/download)
 * Mac / Linux
@@ -120,14 +120,30 @@ ollama pull qwen3:8b
 * By default, Ollama pulls the Optimized Variant: 4-bit quantized (Q4_K_M) GGUF file, roughly 4.8 GB in size.(Quantization compresses the model size so it runs efficiently without exhausting your local machine's RAM. 
 * Caches the Model Locally: It saves the model files inside your local directory (~/.ollama/models/). Once downloaded, you never need an internet connection to run this model again.
 
-3. Start the Ollama server daemon manually by running below command in terminal or launch the application manually from installed applications in your local machine.
+3. Download the [Qwen-3 Embedding-0.6B Model](https://ollama.com/library/qwen3-embedding) 
+```aiignore
+ollama pull qwen3-embedding:0.6b
+
+```
+
+4. Start the Ollama server daemon manually by running below command in terminal or launch the application manually from installed applications in your local machine.
 
 ```
 ollama serve
 ```
 
-4. Test by querying local server with below request
+5. Test by querying local server with below request
 
+Testing Embedding model -
+```
+curl http://localhost:11434/api/embed -d '{
+  "model": "qwen3-embedding:0.6b",
+  "input": "Sample document text to embed"
+}'
+
+```
+
+Testing LLM -
 ```
 curl http://localhost:11434/api/generate -d '{
   "model": "qwen3:8b",
@@ -135,6 +151,7 @@ curl http://localhost:11434/api/generate -d '{
   "stream": false
 }'
 ```
+
 
 ## Set up Docker
 References - 

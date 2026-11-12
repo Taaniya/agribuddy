@@ -4,9 +4,9 @@
 Tech stack by functional layers to show exactly how data and inference flow through the system:
 * **Document Parsing & Ingestion:** Docling — Used for high-fidelity document parsing, layout analysis, and chunk-ready text extraction.
 * **Orchestration & Data Framework:** LlamaIndex — Manages the RAG pipeline data workflow, including data ingestion, node parsing, index management, and query routing.
-* **Vector Embeddings:** Qwen-3 (Embedding Model) — Generates high-density semantic vector representations of text chunks for indexing and retrieval.
+* **Vector Embeddings:** [Qwen-3-Embedding-0.6B Model](https://ollama.com/library/qwen3-embedding) (`qwen3-embedding:0.6b`) — Generates high-density semantic vector representations of text chunks for indexing and retrieval. This model version is best for high-throughput, low-latency, or edge/CPU deployments.
 * **Local Inference & Model Serving:** Ollama — Serves as the orchestration layer for running, managing, and containerizing local LLMs and embedding models.
-* **Large Language Model (LLM):** Qwen-3 (4-bit Quantized) — A resource-optimized, quantized local LLM utilized for synthesis, reasoning, and generating the final response.
+* **Large Language Model (LLM):** [Qwen3-8B](https://ollama.com/library/qwen3:8b) (4-bit Quantized) — A resource-optimized, quantized local LLM utilized for synthesis, reasoning, and generating the final response.
 
 ## Core architectural advantages: -
 
@@ -75,6 +75,12 @@ To parse documents containing Hindi (such as PDFs, scanned pages, or structured 
 * Will add more complexity when we start supporting user queries also in Hindi directly.
 
 
+## Best Practices for Retrieval Quality
+
+* **Use Query Instruction Prefixes:** Qwen3-Embedding models perform noticeably better when search queries include a task instruction prefix (`Instruct: {task_description}\nQuery: {query}`), while stored document chunks are embedded as plain text without a prefix.
+* **Adjust Dimensions (Matryoshka):** If your vector database slows down with 2,560- or 4,096-dimensional vectors, you can slice/truncate the output array to `1024` or `512` dimensions (and re-normalize) with minimal accuracy loss.
+  * Because Qwen3-Embedding models are trained with Matryoshka Representation Learning (MRL), the most important semantic information is packed into the earliest elements of the vector. To adjust the dimension size, you slice the first N numbers from the embedding array and L2-normalize the resulting shorter vector.
+  * Recent versions of Ollama natively support a dimensions parameter directly inside the `/api/embed endpoint`, handling slicing and normalization automatically on the server.
 
 # Scope 
 ## V1 - Baseline

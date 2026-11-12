@@ -1,0 +1,34 @@
+"""
+This uses pydantic-settings to manage environment variables and enforce strict type validation.
+"""
+
+from pathlib import Path
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # Data Paths
+    input_dir: Path = Field(default=Path("./data/handbooks"))
+    cache_dir: Path = Field(default=Path("./.cache/ingestion_pipeline"))
+
+    # Ollama Qwen-3 Embedding Settings
+    ollama_base_url: str = Field(default="http://localhost:11434")
+    ollama_embed_model: str = Field(default="qwen3-embedding:8b")
+    embed_batch_size: int = Field(default=16)
+    ollama_request_timeout: float = Field(default=30.0)
+
+    # Weaviate Settings
+    weaviate_http_host: str = Field(default="localhost")
+    weaviate_http_port: int = Field(default=8080)
+    weaviate_grpc_port: int = Field(default=50051)
+    weaviate_collection_name: str = Field(default="AgriculturalPractices")
+
+    # Chunking & Domain Settings
+    max_chunk_tokens: int = Field(default=512)
+    domain_tag: str = Field(default="agriculture")
+
+
+settings = Settings()
