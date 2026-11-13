@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     # Chunking & Domain Settings
     max_chunk_tokens: int = Field(default=512)
     domain_tag: str = Field(default="agriculture")
+    chunking_tokenizer_model: str = Field(default="Qwen/Qwen2.5-0.5B")
 
 
 settings = Settings()

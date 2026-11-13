@@ -1,4 +1,5 @@
 import logging
+import time
 from pathlib import Path
 from typing import List
 
@@ -29,6 +30,7 @@ class AgriDoclingReader(BaseDocumentReader):
             recursive=True,
             filename_as_id=True,
         )
+        start = time.time()
         documents = directory_reader.load_data(show_progress=True)
-        logger.info("Successfully parsed %d document(s) via Docling.", len(documents))
+        logger.info(f"Successfully parsed {len(documents)} document(s) via Docling. in {time.time() - start} seconds." )
         return documents

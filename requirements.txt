@@ -11,13 +11,14 @@ psycopg2-binary==2.9.12
 # ingestion
 docling==2.69.1
 llama-index==0.14.16
-weaviate-client==4.18.3
+weaviate-client==4.24.1
 llama-index-core==0.14.16
 llama-index-readers-docling>=0.3.0
 llama-index-node-parser-docling>=0.5.0
 llama-index-vector-stores-weaviate>=1.2.0
 llama-index-embeddings-ollama>=0.5.0
 tenacity>=9.0.0
+transformers==4.57.6
 
 # LLM
 openai==2.48.0

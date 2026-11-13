@@ -19,6 +19,10 @@ Tech stack by functional layers to show exactly how data and inference flow thro
 ### Parsing with `Docling`
 Provides an elegant, out-of-the-box pipeline that handles scanned elements, recovers the text buried inside diagrams, and seamlessly structures everything into Markdown chunks for your vector database.
 
+The Ingestion pipeline saves the ingestion cache to disk at `cache_path` (which is pipeline_cache.json in the cache directory).
+
+Purpose: The cache tracks which documents have been processed by the ingestion pipeline. By persisting it to disk after a successful run, the pipeline can perform incremental upserts on subsequent runs - only processing new or changed documents instead of re-processing everything.
+
 ## LLM Choice
 
 LLM - 8B Qwen 3 model optimized for 4-bit local execution

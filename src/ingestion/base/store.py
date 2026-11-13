@@ -1,9 +1,9 @@
 from abc import abstractmethod
-from contextlib import AbstractContextManager, AbstractAsyncContextManager
+from contextlib import AbstractAsyncContextManager
 
 from llama_index.core.vector_stores.types import BasePydanticVectorStore
 
-class BaseVectorStoreProvider(AbstractContextManager):
+class BaseVectorStoreProvider(AbstractAsyncContextManager):
     """Abstract lifecycle and connection manager for vector databases."""
 
     @abstractmethod
@@ -20,5 +20,9 @@ class BaseVectorStoreProvider(AbstractContextManager):
     def close(self) -> None:
         """Gracefully closes database connection"""
         raise NotImplementedError
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
+        """Default async context manager exit."""
+        self.close()
 
 

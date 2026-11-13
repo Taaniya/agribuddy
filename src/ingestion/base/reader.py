@@ -12,4 +12,8 @@ class BaseDocumentReader(ABC):
         """Parse files from input_path into LlamaIndex Document objects."""
         raise NotImplementedError
 
+    async def aload_documents(self, input_path: Path) -> List[Document]:
+        """Async version of load_documents. Defaults to sync implementation."""
+        return self.load_documents(input_path)
+
 

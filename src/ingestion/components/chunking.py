@@ -6,6 +6,7 @@ from docling.chunking import HybridChunker
 from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTokenizer
 from llama_index.core.schema import BaseNode
 from llama_index.node_parser.docling import DoclingNodeParser
+from transformers import AutoTokenizer
 
 from src.ingestion.base.node_transformer import BaseNodeTransformer
 from src.config import settings
@@ -14,7 +15,8 @@ logger = logging.getLogger(__name__)
 
 def build_docling_node_parser(max_tokens: int = 512) -> DoclingNodeParser:
     """Factory for Layout-aware DoclingNodeParser using HybridChunker"""
-    tokenizer = HuggingFaceTokenizer(max_tokens=max_tokens)
+    hf_tokenizer = AutoTokenizer.from_pretrained(settings.chunking_tokenizer_model)
+    tokenizer = HuggingFaceTokenizer(tokenizer=hf_tokenizer, max_tokens=max_tokens)
     chunker = HybridChunker(tokenizer=tokenizer, merge_peers=True)
     return DoclingNodeParser(chunker=chunker)
 

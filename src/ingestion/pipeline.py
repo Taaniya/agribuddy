@@ -15,7 +15,7 @@ from src.config import Settings
 logger = logging.getLogger(__name__)
 
 
-class AgriculturalIngestionOrchestrator:
+class IngestionOrchestrator:
     """End-to-end production ingestion orchestrator."""
 
     def __init__(
@@ -28,7 +28,7 @@ class AgriculturalIngestionOrchestrator:
         self.reader = reader
         self.store_provider = store_provider
 
-    def run(self) -> List[BaseNode]:
+    async def run(self) -> List[BaseNode]:
         self.config.cache_dir.mkdir(parents=True, exist_ok=True)
         cache_path = self.config.cache_dir / "pipeline_cache.json"
         docstore_path = self.config.cache_dir / "docstore.json"
@@ -45,7 +45,7 @@ class AgriculturalIngestionOrchestrator:
             else SimpleDocumentStore()
         )
 
-        documents = self.reader.load_documents(self.config.input_dir)
+        documents = await self.reader.aload_documents(self.config.input_dir)
         if not documents:
             logger.warning("No documents found in %s. Exiting.", self.config.input_dir)
             return []
@@ -54,7 +54,7 @@ class AgriculturalIngestionOrchestrator:
         metadata_sanitizer = AgriMetadataSanitizer(domain_tag=self.config.domain_tag)
         embed_model = build_qwen3_ollama_embedder(self.config)
 
-        with self.store_provider as store:
+        async with self.store_provider as store:
             vector_store = store.get_vector_store()
 
             pipeline = IngestionPipeline(
@@ -70,10 +70,10 @@ class AgriculturalIngestionOrchestrator:
             )
 
             logger.info("Executing ingestion pipeline on %d documents...", len(documents))
-            nodes = pipeline.run(documents=documents, show_progress=True)
+            nodes = await pipeline.arun(documents=documents, show_progress=True)
 
-            # Persist cache & docstore state after successful upsert
-            pipeline.cache.persist(str(cache_path))
+            # Persist ingestion cache localling to disk at cache_path & docstore state after successful upsert
+            pipeline.cache.persist(str(cache_path))      # persis ingestion
             docstore.persist(str(docstore_path))
 
             logger.info("Ingestion complete. %d nodes upserted into Weaviate.", len(nodes))
