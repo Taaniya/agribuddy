@@ -126,13 +126,14 @@ Done -
 * Create project FE and BE directory - Done (high level)
 * Install and setup Docker in local
 * Choose Vector DB and set up in local
-
+* Set up ingestion layer - parser, chunking and indexing chunks in local vector DB. Done persisting embeddings for 1 document in local.
 
 
 
 Next steps -
 
-* Set up ingestion layer - parser, chunking and indexing chunks in local vector DB - 1 - 1.5d
+* Set up ingestion layer - parser, chunking and indexing chunks in local vector DB - 1 - 1.5d (To do for pending docs)
+* Set up an API to trigger ingestion
 * Set up Interface json - input for BE, conversational bot, retriever. 
 * Set up pydantic models. 
 * Set up UI with 2 buttons - set up (to ingest documents & set up vector and BM25 index), reset to delete the indices from weaviate DB 
