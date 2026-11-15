@@ -65,6 +65,7 @@ class IngestionService:
             # Convert nodes to serializable format
             nodes_data = self._serialize_nodes(nodes)
 
+            # TODO: update message to already exists if the existing file is already indexed in VectorDB
             return {
                 "status": "success",
                 "message": f"Successfully ingested {len(nodes)} nodes",
