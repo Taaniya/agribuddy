@@ -1,0 +1,65 @@
+"""Ingestion API router."""
+
+import logging
+from typing import Dict, Any
+
+from fastapi import APIRouter, HTTPException, Depends
+from pydantic import BaseModel
+
+from src.services.ingestion.service import IngestionService
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/ingest", tags=["ingestion"])
+
+
+class IngestionResponse(BaseModel):
+    status: str
+    message: str
+    nodes_count: int
+    nodes: list[dict] = []
+
+
+# Dependency to get the ingestion service
+def get_ingestion_service() -> IngestionService:
+    """Dependency injection for IngestionService."""
+    from src.api.main import ingestion_service
+    return ingestion_service
+
+
+@router.post("", response_model=IngestionResponse)
+async def ingest_documents(
+    service: IngestionService = Depends(get_ingestion_service)
+):
+    """
+    Trigger the document ingestion pipeline.
+    
+    This endpoint reads documents from the configured input directory,
+    processes them through the ingestion pipeline, and stores them in Weaviate.
+    
+    Returns:
+        IngestionResponse: Status of the ingestion operation and count of nodes processed.
+    """
+    try:
+        result: Dict[str, Any] = await service.ingest_documents()
+        return IngestionResponse(**result)
+    except Exception as e:
+        logger.error(f"Ingestion failed: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Ingestion failed: {str(e)}")
+
+
+@router.get("/status")
+async def get_ingestion_status(
+    service: IngestionService = Depends(get_ingestion_service)
+):
+    """
+    Get the current status of the ingestion system.
+    
+    Returns:
+        Dictionary with system status information.
+    """
+    try:
+        return service.get_status()
+    except Exception as e:
+        logger.error(f"Failed to get status: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to get status: {str(e)}")

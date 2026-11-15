@@ -6,6 +6,21 @@ Dependencies:
 - PostgreSQL
 - Docker
 
+
+Refer [Project setup](docs/Set_up_instructions.md) for instructions to set up this project in local.
+
+Once the set up is done, follow below steps - 
+1. Start Docker Desktop:
+   * Open Docker Desktop from your Applications folder 
+   * Or run: open -a Docker
+
+2. Launch the application once set up is done.
+
+```aiignore
+uvicorn src.api.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+
 # Project structure
 ```
 AgriBuddy/
@@ -22,5 +37,28 @@ AgriBuddy/
 
 ```
 
+## API Endpoints
 
-Refer [Project setup](docs/Set_up_instructions.md) for instructions to set up this project in local.
+### Ingestion
+
+Trigger ingestion
+
+```aiignore
+curl -X POST http://localhost:8000/ingest
+```
+
+Check ingestion status:
+
+```aiignore
+curl http://localhost:8000/ingest/status | jq
+```
+
+Health check:
+```aiignore
+curl http://localhost:8000/health | jq
+```
+
+View API documentation:
+```aiignore
+open http://localhost:8000/docs
+```

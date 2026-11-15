@@ -162,7 +162,7 @@ References -
 
 Run below command to start Weaviate instance inside docker container
 ```
-docker compose up -d
+docker compose -f compose.yml up -d
 ```
 Reference -
 * https://docs.weaviate.io/weaviate/quickstart/local
