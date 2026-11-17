@@ -134,16 +134,18 @@ Done -
 * Choose Vector DB and set up in local
 * Set up ingestion layer - parser, chunking and indexing chunks in local vector DB. Done persisting embeddings for 1 document in local.
 * Set up an API to trigger ingestion
-
+* Set up and install all dependencies.
+* Set up API endpoint to delete collection created during ingestion
 
 Next steps -
 
 * Set up ingestion layer - parser, chunking and indexing chunks in local vector DB - 1 - 1.5d (To do for pending docs)
+* Implement retrieval pipeline - with hybrid search + reranking
+* Set up AP for retrieval
 * Set up Interface json - input for BE, conversational bot, retriever. 
 * Set up pydantic models. 
 * Set up UI with 2 buttons - set up (to ingest documents & set up vector and BM25 index), reset to delete the indices from weaviate DB 
-* Set up tracing at the end.
-* Set up and install all dependencies. 
+* Set up tracing at the end. 
 * Launch the app - invoke ingestion. (Maintain documents already stored in project directory)
 * Package the entire app code using Docker. Add all the services / databases required to run our app into `compose.yaml` file so that anyone setting up this project can spin up the entire stack at once by running `docker compose up --build`
 
