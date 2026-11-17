@@ -181,6 +181,50 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
             await self._async_client.close()
             self._async_client = None
 
+    def delete_collection(self) -> None:
+        """Delete the Weaviate collection.
+        
+        Deletes the collection if it exists. This is a destructive operation
+        that cannot be undone.
+        
+        Raises:
+            RuntimeError: If the sync client is not connected.
+        """
+        if self._client is None:
+            raise RuntimeError("Weaviate sync client is not connected.")
+
+        collection_name = self._config.weaviate_collection_name
+
+        if not self._client.collections.exists(collection_name):
+            logger.info("Weaviate collection '%s' does not exist.", collection_name)
+            return
+
+        logger.info("Deleting Weaviate collection '%s'...", collection_name)
+        self._client.collections.delete(collection_name)
+        logger.info("Weaviate collection '%s' deleted successfully.", collection_name)
+
+    async def delete_collection_async(self) -> None:
+        """Asynchronously delete the Weaviate collection.
+        
+        Deletes the collection if it exists. This is a destructive operation
+        that cannot be undone.
+        
+        Raises:
+            RuntimeError: If the async client is not connected.
+        """
+        if self._async_client is None:
+            raise RuntimeError("Weaviate async client is not connected.")
+
+        collection_name = self._config.weaviate_collection_name
+
+        if not await self._async_client.collections.exists(collection_name):
+            logger.info("Weaviate collection '%s' does not exist.", collection_name)
+            return
+
+        logger.info("Deleting Weaviate collection '%s'...", collection_name)
+        await self._async_client.collections.delete(collection_name)
+        logger.info("Weaviate collection '%s' deleted successfully.", collection_name)
+
     def close(self) -> None:
         if self._client is not None:
             logger.info("Closing Weaviate client connection.")

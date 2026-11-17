@@ -53,6 +53,12 @@ Check ingestion status:
 curl http://localhost:8000/ingest/status | jq
 ```
 
+Delete collection (To delete all persisted documents in DB)
+
+```aiignore
+curl -X DELETE http://localhost:8000/ingest/collection
+```
+
 Health check:
 ```aiignore
 curl http://localhost:8000/health | jq

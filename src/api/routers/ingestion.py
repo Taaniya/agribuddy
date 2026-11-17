@@ -20,6 +20,12 @@ class IngestionResponse(BaseModel):
     nodes: list[dict] = []
 
 
+class DeleteCollectionResponse(BaseModel):
+    status: str
+    message: str
+    collection_name: str
+
+
 # Dependency to get the ingestion service
 def get_ingestion_service() -> IngestionService:
     """Dependency injection for IngestionService."""
@@ -63,3 +69,24 @@ async def get_ingestion_status(
     except Exception as e:
         logger.error(f"Failed to get status: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to get status: {str(e)}")
+
+
+@router.delete("/collection", response_model=DeleteCollectionResponse)
+async def delete_collection(
+    service: IngestionService = Depends(get_ingestion_service)
+):
+    """
+    Delete the Weaviate collection.
+    
+    This is a destructive operation that cannot be undone. It will delete
+    all documents and vectors stored in the collection.
+    
+    Returns:
+        DeleteCollectionResponse: Status of the deletion operation.
+    """
+    try:
+        result: Dict[str, Any] = await service.delete_collection()
+        return DeleteCollectionResponse(**result)
+    except Exception as e:
+        logger.error(f"Collection deletion failed: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Collection deletion failed: {str(e)}")

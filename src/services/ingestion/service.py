@@ -96,6 +96,31 @@ class IngestionService:
             for node in nodes
         ]
 
+    async def delete_collection(self) -> Dict[str, Any]:
+        """
+        Delete the Weaviate collection.
+        
+        This is a destructive operation that cannot be undone.
+        
+        Returns:
+            Dictionary containing deletion results.
+        
+        Raises:
+            Exception: If deletion fails.
+        """
+        try:
+            with self.store_provider as provider:
+                provider.delete_collection()
+            
+            return {
+                "status": "success",
+                "message": f"Successfully deleted collection '{self.config.weaviate_collection_name}'",
+                "collection_name": self.config.weaviate_collection_name,
+            }
+        except Exception as e:
+            logger.error(f"Collection deletion failed: {str(e)}", exc_info=True)
+            raise
+
     def get_status(self) -> Dict[str, Any]:
         """
         Get the current status of the ingestion system.
