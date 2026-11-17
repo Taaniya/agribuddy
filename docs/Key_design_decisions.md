@@ -34,6 +34,10 @@ If you use the Qwen 3 Thinking variants via Ollama, the model possesses a toggle
 
 ### 3. True Multilingual Terminology Support
 
+
+Weaviate for Hybrid Search
+
+
 Farming and agricultural policies frequently feature localized terms, crop names, or technical compound words. While Llama 3 is heavily trained on English-centric corpora, Qwen 3 natively supports over **30+** languages and localized technical frameworks, making it much more robust if your data references unique regional farming terms.
 
 ## LLM choice for generation

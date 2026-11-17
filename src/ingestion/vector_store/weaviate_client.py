@@ -7,6 +7,7 @@ from weaviate.classes.config import Configure, DataType, Property
 from llama_index.vector_stores.weaviate import WeaviateVectorStore
 
 from src.ingestion.base.store import BaseVectorStoreProvider
+from src.ingestion.models.node_metadata import WeaviateProperty
 from src.config import Settings
 
 logger = logging.getLogger(__name__)
@@ -34,7 +35,7 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
         )
         if not self._client.is_ready():
             raise ConnectionError("Weaviate instance is not ready.")
-        self.ensure_schema()
+        self.initialize_collection()
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
@@ -65,11 +66,20 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
             # The async context manager automatically connects and disconnects
             if not await async_client.is_ready():
                 raise ConnectionError("Weaviate async instance is not ready.")
-        await self.ensure_schema_async()
+        await self.initialize_collection_async()
         return self
 
 
-    def ensure_schema(self) -> None:
+    def initialize_collection(self) -> None:
+        """Initialize the Weaviate collection with the required schema.
+        
+        Creates the collection if it doesn't exist, configuring it with:
+        - No built-in vectorizer (external embeddings will be used)
+        - Properties for text, domain, source_file, section_hierarchy, page_number, and document_hash
+        
+        Raises:
+            RuntimeError: If the sync client is not connected.
+        """
         if self._client is None:
             raise RuntimeError("Weaviate sync client is not connected.")
 
@@ -84,16 +94,25 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
             name=collection_name,
             vectorizer_config=Configure.Vectorizer.none(),
             properties=[
-                Property(name="text", data_type=DataType.TEXT),
-                Property(name="domain", data_type=DataType.TEXT),
-                Property(name="source_file", data_type=DataType.TEXT),
-                Property(name="section_hierarchy", data_type=DataType.TEXT),
-                Property(name="page_number", data_type=DataType.INT),
-                Property(name="document_hash", data_type=DataType.TEXT),
+                Property(name=WeaviateProperty.TEXT, data_type=DataType.TEXT),
+                Property(name=WeaviateProperty.DOMAIN, data_type=DataType.TEXT),
+                Property(name=WeaviateProperty.SOURCE_FILE, data_type=DataType.TEXT),
+                Property(name=WeaviateProperty.SECTION_HIERARCHY, data_type=DataType.TEXT),
+                Property(name=WeaviateProperty.PAGE_NUMBER, data_type=DataType.INT),
+                Property(name=WeaviateProperty.DOCUMENT_HASH, data_type=DataType.TEXT),
             ],
         )
 
-    async def ensure_schema_async(self) -> None:
+    async def initialize_collection_async(self) -> None:
+        """Asynchronously initialize the Weaviate collection with the required schema.
+        
+        Creates the collection if it doesn't exist, configuring it with:
+        - No built-in vectorizer (external embeddings will be used)
+        - Properties for text, domain, source_file, section_hierarchy, page_number, and document_hash
+        
+        Raises:
+            RuntimeError: If the async client is not connected.
+        """
         if self._async_client is None:
             raise RuntimeError("Weaviate async client is not connected.")
 
@@ -108,12 +127,12 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
             name=collection_name,
             vectorizer_config=Configure.Vectorizer.none(),
             properties=[
-                Property(name="text", data_type=DataType.TEXT),
-                Property(name="domain", data_type=DataType.TEXT),
-                Property(name="source_file", data_type=DataType.TEXT),
-                Property(name="section_hierarchy", data_type=DataType.TEXT),
-                Property(name="page_number", data_type=DataType.INT),
-                Property(name="document_hash", data_type=DataType.TEXT),
+                Property(name=WeaviateProperty.TEXT, data_type=DataType.TEXT),
+                Property(name=WeaviateProperty.DOMAIN, data_type=DataType.TEXT),
+                Property(name=WeaviateProperty.SOURCE_FILE, data_type=DataType.TEXT),
+                Property(name=WeaviateProperty.SECTION_HIERARCHY, data_type=DataType.TEXT),
+                Property(name=WeaviateProperty.PAGE_NUMBER, data_type=DataType.INT),
+                Property(name=WeaviateProperty.DOCUMENT_HASH, data_type=DataType.TEXT),
             ],
         )
 
@@ -124,7 +143,7 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
         return WeaviateVectorStore(
             weaviate_client=self._client or self._async_client,
             index_name=self._config.weaviate_collection_name,
-            text_key="text",
+            text_key=WeaviateProperty.TEXT,
         )
 
     async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:

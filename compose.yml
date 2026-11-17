@@ -16,7 +16,7 @@ services:
     restart: on-failure:0
     environment:
       AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: 'true'
-      PERSISTENCE_DATA_PATH: '/var/lib/weaviate'
+      PERSISTENCE_DATA_PATH: '/var/lib/weaviate'  # This is the path where the collections will be saved and persisted
       ASYNC_INDEXING: 'true'
       QUERY_DEFAULTS_LIMIT: 25
      # ENABLE_MODULES: 'text2vec-ollama,generative-ollama'

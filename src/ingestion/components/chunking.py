@@ -9,6 +9,7 @@ from llama_index.node_parser.docling import DoclingNodeParser
 from transformers import AutoTokenizer
 
 from src.ingestion.base.node_transformer import BaseNodeTransformer
+from src.ingestion.models.node_metadata import NodeMetadata, WeaviateProperty
 from src.config import settings
 
 logger = logging.getLogger(__name__)
@@ -31,9 +32,10 @@ class AgriMetadataSanitizer(BaseNodeTransformer):
 
     def __call__(self, nodes: List[BaseNode], **kwargs: Any) -> List[BaseNode]:
         for node in nodes:
-            clean_meta: Dict[str, Any] = {
-                "domain": self.domain_tag,
-                "source_file": str(node.metadata.get("file_name", "unknown")),
+            # Build metadata using the Pydantic model
+            metadata_dict = {
+                WeaviateProperty.DOMAIN: self.domain_tag,
+                WeaviateProperty.SOURCE_FILE: str(node.metadata.get("file_name", "unknown")),
             }
 
             # Extract page number from Docling provenance items if available
@@ -41,17 +43,21 @@ class AgriMetadataSanitizer(BaseNodeTransformer):
             if doc_items and isinstance(doc_items, list):
                 first_prov = doc_items[0].get("prov", [])
                 if first_prov and isinstance(first_prov, list):
-                    clean_meta["page_number"] = int(first_prov[0].get("page_no", 0))
+                    metadata_dict[WeaviateProperty.PAGE_NUMBER] = int(first_prov[0].get("page_no", 0))
 
             # Serialize headings list into a searchable string for BM25 hybrid boost
             headings = node.metadata.get("headings", [])
             if headings and isinstance(headings, list):
-                clean_meta["section_hierarchy"] = " > ".join(str(h) for h in headings)
+                metadata_dict[WeaviateProperty.SECTION_HIERARCHY] = " > ".join(str(h) for h in headings)
 
             # Convert binary_hash or complex origin dicts safely
             origin = node.metadata.get("origin", {})
             if isinstance(origin, dict) and "binary_hash" in origin:
-                clean_meta["document_hash"] = str(origin["binary_hash"])
+                metadata_dict[WeaviateProperty.DOCUMENT_HASH] = str(origin["binary_hash"])
+
+            # Validate and create NodeMetadata model
+            node_meta = NodeMetadata(**metadata_dict)
+            clean_meta = node_meta.model_dump(exclude_none=True)
 
             # Preserve any remaining primitive metadata keys
             for key, value in node.metadata.items():
@@ -64,7 +70,7 @@ class AgriMetadataSanitizer(BaseNodeTransformer):
             node.metadata = clean_meta
             # Exclude serialized JSON fields from LLM/Embedding context to save tokens
             node.excluded_embed_metadata_keys = [
-                k for k in clean_meta if k.endswith("_json") or k == "document_hash"
+                k for k in clean_meta if k.endswith("_json") or k == WeaviateProperty.DOCUMENT_HASH
             ]
             node.excluded_llm_metadata_keys = list(node.excluded_embed_metadata_keys)
 

@@ -12,8 +12,12 @@ class BaseVectorStoreProvider(AbstractAsyncContextManager):
         raise NotImplementedError
 
     @abstractmethod
-    def ensure_schema(self) -> None:
-        """Create and validate target collection schema"""
+    def initialize_collection(self) -> None:
+        """Initialize the vector database collection with the required schema.
+        
+        Creates the collection if it doesn't exist, ensuring all required
+        properties and vectorizer configurations are set up correctly.
+        """
         raise NotImplementedError
 
     @abstractmethod
