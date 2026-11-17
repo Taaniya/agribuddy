@@ -7,6 +7,7 @@ Tech stack by functional layers to show exactly how data and inference flow thro
 * **Vector Embeddings:** [Qwen-3-Embedding-0.6B Model](https://ollama.com/library/qwen3-embedding) (`qwen3-embedding:0.6b`) — Generates high-density semantic vector representations of text chunks for indexing and retrieval. This model version is best for high-throughput, low-latency, or edge/CPU deployments.
 * **Local Inference & Model Serving:** Ollama — Serves as the orchestration layer for running, managing, and containerizing local LLMs and embedding models.
 * **Large Language Model (LLM):** [Qwen3-8B](https://ollama.com/library/qwen3:8b) (4-bit Quantized) — A resource-optimized, quantized local LLM utilized for synthesis, reasoning, and generating the final response.
+* **Database for hybrid search:** Weaviate - Open-source database capable of running hybrid search in production.  combines BM25 keyword search with HNSW vector indexing using relative score fusion by default.
 
 ## Core architectural advantages: -
 
@@ -28,6 +29,10 @@ Purpose: The cache tracks which documents have been processed by the ingestion p
 LLM - 8B Qwen 3 model optimized for 4-bit local execution
 
 
+## Database for hybrid search
+
+Weaviate, an open-source database, stands out for native multi-tenancy (one shard per tenant) and modular integrations that handle vectorization and reranking inside the database.
+It supports multiple installation and deployment options for managed and self-hosted services including embedded weaviate for experimentation & prototyping on local, through Docker for small scale development and testing or on Kubernetes for scalable production deployment. 
 
 ---
 
@@ -77,6 +82,7 @@ To parse documents containing Hindi (such as PDFs, scanned pages, or structured 
 
 * Also experiment with multilingual embedding model, and see if that helps instead of parsing in Hindi and then translating it to English. 
 * Will add more complexity when we start supporting user queries also in Hindi directly.
+
 
 
 ## Best Practices for Retrieval Quality
@@ -139,6 +145,7 @@ Next steps -
 * Set up tracing at the end.
 * Set up and install all dependencies. 
 * Launch the app - invoke ingestion. (Maintain documents already stored in project directory)
+* Package the entire app code using Docker. Add all the services / databases required to run our app into `compose.yaml` file so that anyone setting up this project can spin up the entire stack at once by running `docker compose up --build`
 
 
 
