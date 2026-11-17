@@ -1,0 +1,116 @@
+"""Hybrid retriever combining vector search and BM25 keyword search."""
+
+import logging
+from typing import List, Optional
+from llama_index.core.schema import NodeWithScore
+from llama_index.core.retrievers import QueryFusionRetriever
+from llama_index.core.vector_stores.types import VectorStoreQueryMode
+
+from src.retrieval.retrievers.base_retriever import BaseRetriever
+from src.ingestion.base.store import BaseVectorStoreProvider
+
+logger = logging.getLogger(__name__)
+
+
+class HybridRetriever(BaseRetriever):
+    """Hybrid retriever combining vector similarity and BM25 keyword search.
+    
+    This retriever uses Weaviate's hybrid search capabilities to combine:
+    - Vector similarity search for semantic matching
+    - BM25 keyword search for exact term matching
+    
+    The alpha parameter controls the balance between the two:
+    - alpha = 0.0: Pure BM25 (keyword search only)
+    - alpha = 0.5: Equal weight (default)
+    - alpha = 1.0: Pure vector search
+    """
+
+    def __init__(
+        self,
+        vector_store_provider: BaseVectorStoreProvider,
+        similarity_top_k: int = 5,
+        alpha: float = 0.5,
+    ) -> None:
+        """Initialize the hybrid retriever.
+        
+        Args:
+            vector_store_provider: Provider for the vector store connection
+            similarity_top_k: Number of top results to return
+            alpha: Balance between vector (1.0) and BM25 (0.0) search. Default 0.5
+        """
+        self._vector_store_provider = vector_store_provider
+        self._similarity_top_k = similarity_top_k
+        self._alpha = alpha
+        self._retriever: Optional[QueryFusionRetriever] = None
+
+    def _get_retriever(self) -> QueryFusionRetriever:
+        """Get or create the LlamaIndex hybrid retriever."""
+        if self._retriever is None:
+            from llama_index.core import VectorStoreIndex
+            from llama_index.core.retrievers import VectorIndexRetriever
+            
+            vector_store = self._vector_store_provider.get_vector_store()
+            index = VectorStoreIndex.from_vector_store(vector_store)
+            
+            # Create base vector retriever with hybrid mode
+            vector_retriever = VectorIndexRetriever(
+                index=index,
+                similarity_top_k=self._similarity_top_k,
+                vector_store_query_mode=VectorStoreQueryMode.HYBRID,
+                alpha=self._alpha,
+            )
+            
+            self._retriever = vector_retriever
+        return self._retriever
+
+    def retrieve(self, query: str, top_k: Optional[int] = None, alpha: Optional[float] = None) -> List[NodeWithScore]:
+        """Retrieve relevant nodes using hybrid search.
+        
+        Args:
+            query: The query string to search for
+            top_k: Override the default similarity_top_k if provided
+            alpha: Override the default alpha if provided
+            
+        Returns:
+            List of NodeWithScore objects containing retrieved nodes and their scores
+        """
+        retriever = self._get_retriever()
+        
+        if top_k is not None:
+            retriever.similarity_top_k = top_k
+        if alpha is not None:
+            retriever.alpha = alpha
+        
+        logger.debug(
+            "Hybrid retrieval for query: '%s' with top_k=%d, alpha=%.2f",
+            query,
+            retriever.similarity_top_k,
+            retriever.alpha,
+        )
+        return retriever.retrieve(query)
+
+    async def aretrieve(self, query: str, top_k: Optional[int] = None, alpha: Optional[float] = None) -> List[NodeWithScore]:
+        """Asynchronously retrieve relevant nodes using hybrid search.
+        
+        Args:
+            query: The query string to search for
+            top_k: Override the default similarity_top_k if provided
+            alpha: Override the default alpha if provided
+            
+        Returns:
+            List of NodeWithScore objects containing retrieved nodes and their scores
+        """
+        retriever = self._get_retriever()
+        
+        if top_k is not None:
+            retriever.similarity_top_k = top_k
+        if alpha is not None:
+            retriever.alpha = alpha
+        
+        logger.debug(
+            "Async hybrid retrieval for query: '%s' with top_k=%d, alpha=%.2f",
+            query,
+            retriever.similarity_top_k,
+            retriever.alpha,
+        )
+        return await retriever.aretrieve(query)
