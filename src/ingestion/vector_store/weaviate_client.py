@@ -62,10 +62,8 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
         # After instantiating the connection, call connect() to connect to the server
         await self._async_client.connect()
 
-        async with weaviate.use_async_with_local() as async_client:
-            # The async context manager automatically connects and disconnects
-            if not await async_client.is_ready():
-                raise ConnectionError("Weaviate async instance is not ready.")
+        if not await self._async_client.is_ready():
+            raise ConnectionError("Weaviate async instance is not ready.")
         await self.initialize_collection_async()
         return self
 

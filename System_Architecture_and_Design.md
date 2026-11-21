@@ -141,18 +141,21 @@ Next steps -
 
 * Set up ingestion layer - parser, chunking and indexing chunks in local vector DB - 1 - 1.5d (To do for pending docs)
 * Implement retrieval pipeline - with hybrid search + reranking
-* Set up AP for retrieval
+* Incorporate capability to receive user input and invoke retriever. 
+* Expose API to receive user input
+* Incorporate response generation module
 * Set up Interface json - input for BE, conversational bot, retriever. 
 * Set up pydantic models. 
 * Set up UI with 2 buttons - set up (to ingest documents & set up vector and BM25 index), reset to delete the indices from weaviate DB 
 * Set up tracing at the end. 
+* Set up API for retrieval (for testing purpose)
 * Launch the app - invoke ingestion. (Maintain documents already stored in project directory)
 * Package the entire app code using Docker. Add all the services / databases required to run our app into `compose.yaml` file so that anyone setting up this project can spin up the entire stack at once by running `docker compose up --build`
 
 
 
 ## Artifacts to maintain for documentation -
-* Sequence diagram (refer https://ranjankumar.in/why-asynchronous-processing-queues-are-the-backbone-of-agentic-ai )
+* Sequence diagram (refer https://ranjankumar.in/why-asynchrSet up API for retrievalonous-processing-queues-are-the-backbone-of-agentic-ai )
 * HLD diagram
 * System design
 * Written document to defend architectural choices made or describing requirements and the development approach

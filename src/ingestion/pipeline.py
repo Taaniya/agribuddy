@@ -28,22 +28,61 @@ class IngestionOrchestrator:
         self.reader = reader
         self.store_provider = store_provider
 
-    async def run(self) -> List[BaseNode]:
+    async def run(self, force_refresh: bool = False) -> List[BaseNode]:
+        """Run the document ingestion pipeline.
+
+        Orchestrates the end-to-end ingestion process: reading documents,
+        chunking, sanitizing metadata, embedding, and storing nodes in Weaviate.
+        Uses persistent cache and docstore for incremental upserts to avoid
+        reprocessing already-indexed documents.
+
+        Args:
+            force_refresh: If True, clears the local cache and docstore before
+                ingestion to force reprocessing of all documents. Useful for
+                testing or when the vector store has been manually cleared.
+
+        Cache Files:
+            cache_path: LlamaIndex's ingestion cache at
+                <cache_dir>/pipeline_cache.json that tracks transformation
+                results to avoid redundant processing.
+            docstore_path: LlamaIndex's document store at
+                <cache_dir>/docstore.json that stores document hashes and
+                metadata for deduplication. Used with DocstoreStrategy.UPSERTS
+                to skip already-processed documents.
+
+        Returns:
+            List of BaseNode objects that were successfully ingested into Weaviate.
+
+        Raises:
+            Exception: If document reading, transformation, embedding, or
+                vector store operations fail.
+        """
         self.config.cache_dir.mkdir(parents=True, exist_ok=True)
-        cache_path = self.config.cache_dir / "pipeline_cache.json"
+        cache_path = self.config.cache_dir / "pipeline_cache.json" # LlamaIndex's ingestion cache that tracks transformation results
         docstore_path = self.config.cache_dir / "docstore.json"
 
         # Load persistent cache & docstore for incremental upserts
-        cache = (
-            IngestionCache.from_persist_path(str(cache_path))
-            if cache_path.exists()
-            else IngestionCache()
-        )
-        docstore = (
-            SimpleDocumentStore.from_persist_path(str(docstore_path))
-            if docstore_path.exists()
-            else SimpleDocumentStore()
-        )
+        if force_refresh:
+            # Clear existing cache to force fresh ingestion
+            if cache_path.exists():
+                cache_path.unlink()
+                logger.info("Cleared pipeline cache for forced refresh")
+            if docstore_path.exists():
+                docstore_path.unlink()
+                logger.info("Cleared docstore for forced refresh")
+            cache = IngestionCache()
+            docstore = SimpleDocumentStore()
+        else:
+            cache = (
+                IngestionCache.from_persist_path(str(cache_path))
+                if cache_path.exists()
+                else IngestionCache()
+            )
+            docstore = (
+                SimpleDocumentStore.from_persist_path(str(docstore_path))
+                if docstore_path.exists()
+                else SimpleDocumentStore()
+            )
 
         documents = await self.reader.aload_documents(self.config.input_dir)
         if not documents:
@@ -72,7 +111,7 @@ class IngestionOrchestrator:
             logger.info("Executing ingestion pipeline on %d documents...", len(documents))
             nodes = await pipeline.arun(documents=documents, show_progress=True)
 
-            # Persist ingestion cache localling to disk at cache_path & docstore state after successful upsert
+            # Persist ingestion cache locally to disk at cache_path & docstore state after successful upsert
             pipeline.cache.persist(str(cache_path))      # persis ingestion
             docstore.persist(str(docstore_path))
 

@@ -101,6 +101,7 @@ class IngestionService:
         Delete the Weaviate collection.
         
         This is a destructive operation that cannot be undone.
+        Also clears the local cache and docstore files.
         
         Returns:
             Dictionary containing deletion results.
@@ -112,9 +113,21 @@ class IngestionService:
             with self.store_provider as provider:
                 provider.delete_collection()
             
+            # Clear local cache and docstore files
+            cache_path = self.config.cache_dir / "pipeline_cache.json"
+            docstore_path = self.config.cache_dir / "docstore.json"
+            
+            if cache_path.exists():
+                cache_path.unlink()
+                logger.info("Deleted pipeline cache file: %s", cache_path)
+            
+            if docstore_path.exists():
+                docstore_path.unlink()
+                logger.info("Deleted docstore file: %s", docstore_path)
+            
             return {
                 "status": "success",
-                "message": f"Successfully deleted collection '{self.config.weaviate_collection_name}'",
+                "message": f"Successfully deleted collection '{self.config.weaviate_collection_name}' and local cache",
                 "collection_name": self.config.weaviate_collection_name,
             }
         except Exception as e:
