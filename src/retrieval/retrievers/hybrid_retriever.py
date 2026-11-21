@@ -43,13 +43,13 @@ class HybridRetriever(BaseRetriever):
         self._alpha = alpha
         self._retriever: Optional[QueryFusionRetriever] = None
 
-    def _get_retriever(self) -> QueryFusionRetriever:
+    async def _get_retriever(self) -> QueryFusionRetriever:
         """Get or create the LlamaIndex hybrid retriever."""
         if self._retriever is None:
             from llama_index.core import VectorStoreIndex
             from llama_index.core.retrievers import VectorIndexRetriever
             
-            vector_store = self._vector_store_provider.get_vector_store()
+            vector_store = await self._vector_store_provider.get_async_vector_store()
             index = VectorStoreIndex.from_vector_store(vector_store)
             
             # Create base vector retriever with hybrid mode
@@ -63,7 +63,7 @@ class HybridRetriever(BaseRetriever):
             self._retriever = vector_retriever
         return self._retriever
 
-    def retrieve(self, query: str, top_k: Optional[int] = None, alpha: Optional[float] = None) -> List[NodeWithScore]:
+    async def retrieve(self, query: str, top_k: Optional[int] = None, alpha: Optional[float] = None) -> List[NodeWithScore]:
         """Retrieve relevant nodes using hybrid search.
         
         Args:
@@ -74,7 +74,7 @@ class HybridRetriever(BaseRetriever):
         Returns:
             List of NodeWithScore objects containing retrieved nodes and their scores
         """
-        retriever = self._get_retriever()
+        retriever = await self._get_retriever()
         
         if top_k is not None:
             retriever.similarity_top_k = top_k
@@ -87,7 +87,7 @@ class HybridRetriever(BaseRetriever):
             retriever.similarity_top_k,
             retriever.alpha,
         )
-        return retriever.retrieve(query)
+        return await retriever.aretrieve(query)
 
     async def aretrieve(self, query: str, top_k: Optional[int] = None, alpha: Optional[float] = None) -> List[NodeWithScore]:
         """Asynchronously retrieve relevant nodes using hybrid search.
@@ -100,7 +100,7 @@ class HybridRetriever(BaseRetriever):
         Returns:
             List of NodeWithScore objects containing retrieved nodes and their scores
         """
-        retriever = self._get_retriever()
+        retriever = await self._get_retriever()
         
         if top_k is not None:
             retriever.similarity_top_k = top_k
