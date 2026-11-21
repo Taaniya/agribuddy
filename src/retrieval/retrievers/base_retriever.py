@@ -15,24 +15,24 @@ class BaseRetriever(ABC):
     @abstractmethod
     def retrieve(self, query: str, top_k: int = 5) -> List[NodeWithScore]:
         """Retrieve relevant nodes for a given query.
-        
+
         Args:
             query: The query string to search for
             top_k: Number of top results to return
-            
+
         Returns:
             List of NodeWithScore objects containing retrieved nodes and their scores
         """
         raise NotImplementedError
 
     @abstractmethod
-    async def aretrieve(self, query: str, top_k: int = 5) -> List[NodeWithScore]:
+    async def aretrieve(self, query: str, top_k: Optional[int] = None) -> List[NodeWithScore]:
         """Asynchronously retrieve relevant nodes for a given query.
-        
+
         Args:
             query: The query string to search for
-            top_k: Number of top results to return
-            
+            top_k: Override the default similarity_top_k if provided
+
         Returns:
             List of NodeWithScore objects containing retrieved nodes and their scores
         """

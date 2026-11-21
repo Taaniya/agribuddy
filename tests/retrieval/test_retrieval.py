@@ -30,7 +30,9 @@ async def test_retrieval_service():
     results = await retrieval_service.aretrieve(query)
 
     assert isinstance(results, list), "Retrieval should return a list of nodes"
-    print(f"\n✅ Retrieval complete. {len(results)} documents retrieved for query: '{query}'. \n Results: {results}")
+    print(f"\n✅ Retrieval complete. {len(results)} documents retrieved for query: '{query}'. \n ")
+    for node in results:
+        print(f"score: {node.score}, Text: {node.text} \n----------")
 
 
 if __name__ == "__main__":
