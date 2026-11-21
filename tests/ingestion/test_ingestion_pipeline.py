@@ -18,7 +18,7 @@ async def test_ingestion_pipeline():
 
     settings = Settings()
     doc_reader = AgriDoclingReader()
-    weaviate_provider = DockerWeaviateProvider(config=settings)
+    weaviate_provider = await DockerWeaviateProvider.create_async(config=settings)
 
     orchestrator = IngestionOrchestrator(
         config=settings,
@@ -30,6 +30,8 @@ async def test_ingestion_pipeline():
 
     assert isinstance(nodes, list), "Pipeline should return a list of nodes"
     print(f"\n✅ Ingestion complete. {len(nodes)} nodes upserted into Weaviate.")
+    
+    await weaviate_provider.aclose()
 
 
 if __name__ == "__main__":

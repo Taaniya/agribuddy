@@ -34,12 +34,12 @@ class VectorRetriever(BaseRetriever):
         self._similarity_top_k = similarity_top_k
         self._retriever: Optional[VectorIndexRetriever] = None
 
-    def _get_retriever(self) -> VectorIndexRetriever:
+    async def _get_retriever(self) -> VectorIndexRetriever:
         """Get or create the LlamaIndex vector retriever."""
         if self._retriever is None:
             from llama_index.core import VectorStoreIndex
             
-            vector_store = self._vector_store_provider.get_vector_store()
+            vector_store = await self._vector_store_provider.get_async_vector_store()
             index = VectorStoreIndex.from_vector_store(vector_store)
             self._retriever = VectorIndexRetriever(
                 index=index,
@@ -47,7 +47,7 @@ class VectorRetriever(BaseRetriever):
             )
         return self._retriever
 
-    def retrieve(self, query: str, top_k: Optional[int] = None) -> List[NodeWithScore]:
+    async def retrieve(self, query: str, top_k: Optional[int] = None) -> List[NodeWithScore]:
         """Retrieve relevant nodes using vector similarity.
         
         Args:
@@ -57,12 +57,12 @@ class VectorRetriever(BaseRetriever):
         Returns:
             List of NodeWithScore objects containing retrieved nodes and their scores
         """
-        retriever = self._get_retriever()
+        retriever = await self._get_retriever()
         if top_k is not None:
             retriever.similarity_top_k = top_k
         
         logger.debug("Vector retrieval for query: '%s' with top_k=%d", query, retriever.similarity_top_k)
-        return retriever.retrieve(query)
+        return await retriever.aretrieve(query)
 
     async def aretrieve(self, query: str, top_k: Optional[int] = None) -> List[NodeWithScore]:
         """Asynchronously retrieve relevant nodes using vector similarity.
@@ -74,7 +74,7 @@ class VectorRetriever(BaseRetriever):
         Returns:
             List of NodeWithScore objects containing retrieved nodes and their scores
         """
-        retriever = self._get_retriever()
+        retriever = await self._get_retriever()
         if top_k is not None:
             retriever.similarity_top_k = top_k
         

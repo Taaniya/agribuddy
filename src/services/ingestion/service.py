@@ -16,16 +16,17 @@ logger = logging.getLogger(__name__)
 class IngestionService:
     """Service class for managing document ingestion operations."""
 
-    def __init__(self, config: Settings = None):
+    def __init__(self, config: Settings = None, store_provider: DockerWeaviateProvider = None):
         """
         Initialize the ingestion service.
         
         Args:
             config: Application settings. If None, loads from environment.
+            store_provider: Pre-initialized vector store provider. If None, will be lazy-initialized.
         """
         self.config = config or Settings()
         self._reader = None
-        self._store_provider = None
+        self._store_provider = store_provider
 
     @property
     def reader(self) -> AgriDoclingReader:
@@ -36,7 +37,7 @@ class IngestionService:
 
     @property
     def store_provider(self) -> DockerWeaviateProvider:
-        """Lazy initialization of vector store provider."""
+        """Get vector store provider, lazy-initializing if not provided."""
         if self._store_provider is None:
             self._store_provider = DockerWeaviateProvider(config=self.config)
         return self._store_provider
@@ -110,8 +111,7 @@ class IngestionService:
             Exception: If deletion fails.
         """
         try:
-            with self.store_provider as provider:
-                provider.delete_collection()
+            await self.store_provider.delete_collection_async()
             
             # Clear local cache and docstore files
             cache_path = self.config.cache_dir / "pipeline_cache.json"

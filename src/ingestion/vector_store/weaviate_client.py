@@ -1,9 +1,9 @@
 import logging
 from typing import Optional
 import weaviate
-from weaviate import WeaviateClient, WeaviateAsyncClient
+from weaviate import WeaviateAsyncClient
 from weaviate.connect import ConnectionParams
-from weaviate.classes.config import Configure, DataType, Property
+from weaviate.classes.config import Configure, DataType, Property, VectorDistances
 from llama_index.vector_stores.weaviate import WeaviateVectorStore
 
 from src.ingestion.base.store import BaseVectorStoreProvider
@@ -18,31 +18,21 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
 
     def __init__(self, config: Settings) -> None:
         self._config = config
-        self._client: Optional[WeaviateClient] = None
         self._async_client: Optional[WeaviateAsyncClient] = None
+        self._connected = False
 
-    def __enter__(self) -> "DockerWeaviateProvider":
-        logger.info(
-            "Connecting to Weaviate at %s:%d (gRPC: %d)...",
-            self._config.weaviate_http_host,
-            self._config.weaviate_http_port,
-            self._config.weaviate_grpc_port,
-        )
-        self._client = weaviate.connect_to_local(
-            host=self._config.weaviate_http_host,
-            port=self._config.weaviate_http_port,
-            grpc_port=self._config.weaviate_grpc_port,
-        )
-        if not self._client.is_ready():
-            raise ConnectionError("Weaviate instance is not ready.")
-        self.initialize_collection()
-        return self
+    @classmethod
+    async def create_async(cls, config: Settings) -> "DockerWeaviateProvider":
+        """Factory method to create provider with async client initialized."""
+        instance = cls(config)
+        await instance._connect_async()
+        return instance
 
-    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
-        self.close()
 
-    async def __aenter__(self) -> "DockerWeaviateProvider":
-        """Async context manager entry."""
+    async def _connect_async(self) -> None:
+        """Establish asynchronous Weaviate connection."""
+        if self._connected:
+            return
         logger.info(
             "Connecting to Weaviate async at %s:%d (gRPC: %d)...",
             self._config.weaviate_http_host,
@@ -59,60 +49,20 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
             grpc_secure=False,
         )
         )
-        # After instantiating the connection, call connect() to connect to the server
         await self._async_client.connect()
 
         if not await self._async_client.is_ready():
             raise ConnectionError("Weaviate async instance is not ready.")
         await self.initialize_collection_async()
+        self._connected = True
+
+    async def __aenter__(self) -> "DockerWeaviateProvider":
+        """Async context manager entry - ensures connection is established."""
+        if not self._connected:
+            await self._connect_async()
         return self
 
 
-    def initialize_collection(self) -> None:
-        """Initialize the Weaviate collection with the required schema.
-        
-        Creates the collection if it doesn't exist, configuring it with:
-        - No built-in vectorizer (external embeddings will be used)
-        - Properties for text, domain, source_file, section_hierarchy, page_number, and document_hash
-        
-        Raises:
-            RuntimeError: If the sync client is not connected.
-        """
-        if self._client is None:
-            raise RuntimeError("Weaviate sync client is not connected.")
-
-        collection_name = self._config.weaviate_collection_name
-
-        if self._client.collections.exists(collection_name):
-            logger.info("Weaviate collection '%s' already exists.", collection_name)
-            return
-
-        logger.info("Creating Weaviate collection '%s'...", collection_name)
-        self._client.collections.create(
-            name=collection_name,
-            vectorizer_config=Configure.Vectorizer.none(),
-            inverted_index_config=Configure.inverted_index(
-                bm25_b=0.75,
-                bm25_k1=1.2,
-                index_property_length=True,
-                index_timestamps=False,
-                stopwords_preset=None,
-            ),
-            properties=[
-                Property(name=WeaviateProperty.TEXT, data_type=DataType.TEXT,
-                         skip_vectorization=False, index_filterable=True, index_searchable=True),
-                Property(name=WeaviateProperty.DOMAIN, data_type=DataType.TEXT,
-                         skip_vectorization=True, index_filterable=True, index_searchable=True),
-                Property(name=WeaviateProperty.SOURCE_FILE, data_type=DataType.TEXT,
-                         skip_vectorization=True, index_filterable=True, index_searchable=False),
-                Property(name=WeaviateProperty.SECTION_HIERARCHY, data_type=DataType.TEXT,
-                         skip_vectorization=True, index_filterable=True, index_searchable=True),
-                Property(name=WeaviateProperty.PAGE_NUMBER, data_type=DataType.INT,
-                         skip_vectorization=True, index_filterable=True, index_searchable=False),
-                Property(name=WeaviateProperty.DOCUMENT_HASH, data_type=DataType.TEXT,
-                         skip_vectorization=True, index_filterable=True, index_searchable=False),
-            ],
-        )
 
     async def initialize_collection_async(self) -> None:
         """Asynchronously initialize the Weaviate collection with the required schema.
@@ -159,13 +109,16 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
                          skip_vectorization=True, index_filterable=True, index_searchable=False),
             ],
         )
+        logger.info(f"Successfully created collection: {collection_name} in Weaviate.")
 
 
-    def get_vector_store(self) -> WeaviateVectorStore:
-        if self._client is None and self._async_client is None:
-            raise RuntimeError("Weaviate client is not connected.")
+
+    async def get_async_vector_store(self) -> WeaviateVectorStore:
+        """Get the vector store with async client."""
+        if self._async_client is None:
+            await self._connect_async()
         return WeaviateVectorStore(
-            weaviate_client=self._client or self._async_client,
+            weaviate_client=self._async_client,
             index_name=self._config.weaviate_collection_name,
             text_key=WeaviateProperty.TEXT,
         )
@@ -179,27 +132,6 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
             await self._async_client.close()
             self._async_client = None
 
-    def delete_collection(self) -> None:
-        """Delete the Weaviate collection.
-        
-        Deletes the collection if it exists. This is a destructive operation
-        that cannot be undone.
-        
-        Raises:
-            RuntimeError: If the sync client is not connected.
-        """
-        if self._client is None:
-            raise RuntimeError("Weaviate sync client is not connected.")
-
-        collection_name = self._config.weaviate_collection_name
-
-        if not self._client.collections.exists(collection_name):
-            logger.info("Weaviate collection '%s' does not exist.", collection_name)
-            return
-
-        logger.info("Deleting Weaviate collection '%s'...", collection_name)
-        self._client.collections.delete(collection_name)
-        logger.info("Weaviate collection '%s' deleted successfully.", collection_name)
 
     async def delete_collection_async(self) -> None:
         """Asynchronously delete the Weaviate collection.
@@ -223,9 +155,4 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
         await self._async_client.collections.delete(collection_name)
         logger.info("Weaviate collection '%s' deleted successfully.", collection_name)
 
-    def close(self) -> None:
-        if self._client is not None:
-            logger.info("Closing Weaviate client connection.")
-            self._client.close()
-            self._client = None
 

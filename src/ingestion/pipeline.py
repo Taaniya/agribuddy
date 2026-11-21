@@ -93,29 +93,28 @@ class IngestionOrchestrator:
         metadata_sanitizer = AgriMetadataSanitizer(domain_tag=self.config.domain_tag)
         embed_model = build_qwen3_ollama_embedder(self.config)
 
-        async with self.store_provider as store:
-            vector_store = store.get_vector_store()
+        vector_store = await self.store_provider.get_async_vector_store()
 
-            pipeline = IngestionPipeline(
-                transformations=[
-                    node_parser,
-                    metadata_sanitizer,
-                    embed_model,
-                ],
-                vector_store=vector_store,
-                cache=cache,
-                docstore=docstore,
-                docstore_strategy=DocstoreStrategy.UPSERTS,
-            )
+        pipeline = IngestionPipeline(
+            transformations=[
+                node_parser,
+                metadata_sanitizer,
+                embed_model,
+            ],
+            vector_store=vector_store,
+            cache=cache,
+            docstore=docstore,
+            docstore_strategy=DocstoreStrategy.UPSERTS,
+        )
 
-            logger.info("Executing ingestion pipeline on %d documents...", len(documents))
-            nodes = await pipeline.arun(documents=documents, show_progress=True)
+        logger.info("Executing ingestion pipeline on %d documents...", len(documents))
+        nodes = await pipeline.arun(documents=documents, show_progress=True)
 
-            # Persist ingestion cache locally to disk at cache_path & docstore state after successful upsert
-            pipeline.cache.persist(str(cache_path))      # persis ingestion
-            docstore.persist(str(docstore_path))
+        # Persist ingestion cache locally to disk at cache_path & docstore state after successful upsert
+        pipeline.cache.persist(str(cache_path))      # persis ingestion
+        docstore.persist(str(docstore_path))
 
-            logger.info("Ingestion complete. %d nodes upserted into Weaviate.", len(nodes))
-            return nodes
+        logger.info("Ingestion complete. %d nodes upserted into Weaviate.", len(nodes))
+        return nodes
 
 
