@@ -16,21 +16,21 @@ async def test_retrieval_service():
     """Test the end-to-end retrieval service with real components."""
 
     settings = Settings()
-    weaviate_provider = DockerWeaviateProvider(config=settings)
-
+    weaviate_provider = await DockerWeaviateProvider.create_async(config=settings)
     retrieval_service = RetrievalService(
         vector_store_provider=weaviate_provider,
         default_retriever_type="hybrid",
         similarity_top_k=5,
         hybrid_alpha=0.5,
         enable_query_processing=True,
+        config=settings
     )
 
     query = "natural farming techniques for soil health"
     results = await retrieval_service.aretrieve(query)
 
     assert isinstance(results, list), "Retrieval should return a list of nodes"
-    print(f"\n✅ Retrieval complete. {len(results)} documents retrieved for query: '{query}'")
+    print(f"\n✅ Retrieval complete. {len(results)} documents retrieved for query: '{query}'. \n Results: {results}")
 
 
 if __name__ == "__main__":

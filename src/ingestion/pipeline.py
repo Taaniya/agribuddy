@@ -4,13 +4,12 @@ from llama_index.core.ingestion import DocstoreStrategy, IngestionCache, Ingesti
 from llama_index.core.schema import BaseNode
 from llama_index.core.storage.docstore import SimpleDocumentStore
 
+from src.config import Settings
 from src.ingestion.base.reader import BaseDocumentReader
 from src.ingestion.base.store import BaseVectorStoreProvider
-from src.ingestion.components.chunking import AgriMetadataSanitizer, build_docling_node_parser
-from src.ingestion.components.reader import AgriDoclingReader
 from src.ingestion.components.embeddings import build_qwen3_ollama_embedder
-from src.ingestion.vector_store.weaviate_client import DockerWeaviateProvider
-from src.config import Settings
+from src.ingestion.components.chunking import AgriMetadataSanitizer, build_docling_node_parser
+
 
 logger = logging.getLogger(__name__)
 

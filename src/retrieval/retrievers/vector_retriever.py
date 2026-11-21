@@ -6,8 +6,11 @@ from llama_index.core.schema import NodeWithScore
 from llama_index.core.retrievers import VectorIndexRetriever
 from llama_index.core.vector_stores.types import VectorStoreQueryMode
 
-from src.retrieval.retrievers.base_retriever import BaseRetriever
+from src.config import Settings
 from src.ingestion.base.store import BaseVectorStoreProvider
+from src.retrieval.retrievers.base_retriever import BaseRetriever
+from src.ingestion.components.embeddings import build_qwen3_ollama_embedder
+
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +24,7 @@ class VectorRetriever(BaseRetriever):
 
     def __init__(
         self,
+        config: Settings,
         vector_store_provider: BaseVectorStoreProvider,
         similarity_top_k: int = 5,
     ) -> None:
@@ -33,6 +37,7 @@ class VectorRetriever(BaseRetriever):
         self._vector_store_provider = vector_store_provider
         self._similarity_top_k = similarity_top_k
         self._retriever: Optional[VectorIndexRetriever] = None
+        self.config = config
 
     async def _get_retriever(self) -> VectorIndexRetriever:
         """Get or create the LlamaIndex vector retriever."""
@@ -41,26 +46,28 @@ class VectorRetriever(BaseRetriever):
             
             vector_store = await self._vector_store_provider.get_async_vector_store()
             index = VectorStoreIndex.from_vector_store(vector_store)
+            embed_model = build_qwen3_ollama_embedder(self.config)
             self._retriever = VectorIndexRetriever(
                 index=index,
                 similarity_top_k=self._similarity_top_k,
+                embed_model=embed_model
             )
         return self._retriever
 
     async def retrieve(self, query: str, top_k: Optional[int] = None) -> List[NodeWithScore]:
         """Retrieve relevant nodes using vector similarity.
-        
+
         Args:
             query: The query string to search for
             top_k: Override the default similarity_top_k if provided
-            
+
         Returns:
             List of NodeWithScore objects containing retrieved nodes and their scores
         """
         retriever = await self._get_retriever()
         if top_k is not None:
             retriever.similarity_top_k = top_k
-        
+
         logger.debug("Vector retrieval for query: '%s' with top_k=%d", query, retriever.similarity_top_k)
         return await retriever.aretrieve(query)
 

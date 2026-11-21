@@ -26,7 +26,7 @@ async def test_ingestion_pipeline():
         store_provider=weaviate_provider,
     )
 
-    nodes = await orchestrator.run(force_refresh=False)
+    nodes = await orchestrator.run(force_refresh=True)
 
     assert isinstance(nodes, list), "Pipeline should return a list of nodes"
     print(f"\n✅ Ingestion complete. {len(nodes)} nodes upserted into Weaviate.")

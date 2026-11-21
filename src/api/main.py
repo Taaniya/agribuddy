@@ -38,6 +38,7 @@ async def lifespan(app: FastAPI):
         similarity_top_k=5,
         hybrid_alpha=0.5,
         enable_query_processing=True,
+        config=settings
     )
     
     yield

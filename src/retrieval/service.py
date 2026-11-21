@@ -4,6 +4,7 @@ import logging
 from typing import List, Optional, Literal
 from llama_index.core.schema import NodeWithScore
 
+from src.config import Settings
 from src.retrieval.retrievers.base_retriever import BaseRetriever
 from src.retrieval.retrievers.vector_retriever import VectorRetriever
 from src.retrieval.retrievers.hybrid_retriever import HybridRetriever
@@ -25,6 +26,7 @@ class RetrievalService:
 
     def __init__(
         self,
+        config: Settings,
         vector_store_provider: BaseVectorStoreProvider,
         default_retriever_type: RetrieverType = "hybrid",
         similarity_top_k: int = 5,
@@ -45,7 +47,8 @@ class RetrievalService:
         self._similarity_top_k = similarity_top_k
         self._hybrid_alpha = hybrid_alpha
         self._enable_query_processing = enable_query_processing
-        
+        self.config = config
+
         self._query_processor = QueryProcessor(
             domain="agriculture",
             enable_expansion=enable_query_processing,
@@ -67,6 +70,7 @@ class RetrievalService:
         """Get or create the hybrid retriever."""
         if self._hybrid_retriever is None:
             self._hybrid_retriever = HybridRetriever(
+                config=self.config,
                 vector_store_provider=self._vector_store_provider,
                 similarity_top_k=self._similarity_top_k,
                 alpha=self._hybrid_alpha,

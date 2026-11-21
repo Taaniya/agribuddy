@@ -3,11 +3,13 @@
 import logging
 from typing import List, Optional
 from llama_index.core.schema import NodeWithScore
-from llama_index.core.retrievers import QueryFusionRetriever
+from llama_index.core.retrievers import VectorIndexRetriever
 from llama_index.core.vector_stores.types import VectorStoreQueryMode
 
-from src.retrieval.retrievers.base_retriever import BaseRetriever
+from src.config import Settings
 from src.ingestion.base.store import BaseVectorStoreProvider
+from src.retrieval.retrievers.base_retriever import BaseRetriever
+from src.ingestion.components.embeddings import build_qwen3_ollama_embedder
 
 logger = logging.getLogger(__name__)
 
@@ -27,9 +29,10 @@ class HybridRetriever(BaseRetriever):
 
     def __init__(
         self,
+        config: Settings,
         vector_store_provider: BaseVectorStoreProvider,
         similarity_top_k: int = 5,
-        alpha: float = 0.5,
+        alpha: float = 0.5
     ) -> None:
         """Initialize the hybrid retriever.
         
@@ -38,26 +41,29 @@ class HybridRetriever(BaseRetriever):
             similarity_top_k: Number of top results to return
             alpha: Balance between vector (1.0) and BM25 (0.0) search. Default 0.5
         """
+        self.config = config
         self._vector_store_provider = vector_store_provider
         self._similarity_top_k = similarity_top_k
         self._alpha = alpha
-        self._retriever: Optional[QueryFusionRetriever] = None
+        self._retriever: Optional[VectorIndexRetriever] = None
 
-    async def _get_retriever(self) -> QueryFusionRetriever:
+    async def _get_retriever(self) -> VectorIndexRetriever:
         """Get or create the LlamaIndex hybrid retriever."""
         if self._retriever is None:
             from llama_index.core import VectorStoreIndex
             from llama_index.core.retrievers import VectorIndexRetriever
             
             vector_store = await self._vector_store_provider.get_async_vector_store()
-            index = VectorStoreIndex.from_vector_store(vector_store)
-            
+            embed_model = build_qwen3_ollama_embedder(self.config)
+            index = VectorStoreIndex.from_vector_store(vector_store, embed_model=embed_model)
+
             # Create base vector retriever with hybrid mode
             vector_retriever = VectorIndexRetriever(
                 index=index,
                 similarity_top_k=self._similarity_top_k,
                 vector_store_query_mode=VectorStoreQueryMode.HYBRID,
                 alpha=self._alpha,
+                embed_model=embed_model
             )
             
             self._retriever = vector_retriever
@@ -79,13 +85,13 @@ class HybridRetriever(BaseRetriever):
         if top_k is not None:
             retriever.similarity_top_k = top_k
         if alpha is not None:
-            retriever.alpha = alpha
+            retriever._alpha = alpha
         
         logger.debug(
             "Hybrid retrieval for query: '%s' with top_k=%d, alpha=%.2f",
             query,
             retriever.similarity_top_k,
-            retriever.alpha,
+            retriever._alpha,
         )
         return await retriever.aretrieve(query)
 
@@ -105,12 +111,12 @@ class HybridRetriever(BaseRetriever):
         if top_k is not None:
             retriever.similarity_top_k = top_k
         if alpha is not None:
-            retriever.alpha = alpha
+            retriever._alpha = alpha
         
         logger.debug(
             "Async hybrid retrieval for query: '%s' with top_k=%d, alpha=%.2f",
             query,
             retriever.similarity_top_k,
-            retriever.alpha,
+            retriever._alpha,
         )
         return await retriever.aretrieve(query)
