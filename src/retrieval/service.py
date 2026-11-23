@@ -63,6 +63,7 @@ class RetrievalService:
             self._vector_retriever = VectorRetriever(
                 vector_store_provider=self._vector_store_provider,
                 similarity_top_k=self._similarity_top_k,
+                config=self.config
             )
         return self._vector_retriever
 

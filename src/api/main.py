@@ -9,6 +9,7 @@ from src.services.ingestion.service import IngestionService
 from src.retrieval.service import RetrievalService
 from src.api.routers import ingestion as ingestion_router
 from src.api.routers import retrieval as retrieval_router
+from src.api.routers import conversation as conversation_router
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +59,7 @@ app = FastAPI(
 # Include routers
 app.include_router(ingestion_router.router)
 app.include_router(retrieval_router.router)
+app.include_router(conversation_router.router)
 
 
 @app.get("/")
