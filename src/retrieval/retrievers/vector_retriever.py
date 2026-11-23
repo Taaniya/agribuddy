@@ -44,9 +44,9 @@ class VectorRetriever(BaseRetriever):
         if self._retriever is None:
             from llama_index.core import VectorStoreIndex
             
-            vector_store = await self._vector_store_provider.get_async_vector_store()
-            index = VectorStoreIndex.from_vector_store(vector_store)
             embed_model = build_qwen3_ollama_embedder(self.config)
+            vector_store = await self._vector_store_provider.get_async_vector_store()
+            index = VectorStoreIndex.from_vector_store(vector_store, embed_model=embed_model)
             self._retriever = VectorIndexRetriever(
                 index=index,
                 similarity_top_k=self._similarity_top_k,

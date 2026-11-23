@@ -104,6 +104,5 @@ class ConversationService:
             logger.error(f"Error in process_query: {str(e)}", exc_info=True)
             raise
 
-    @staticmethod
     def get_conversation_history(self, user_id: str) -> Optional[List[ChatMessage]]:
         return []
