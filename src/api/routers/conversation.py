@@ -19,7 +19,6 @@ class ConversationRequest(BaseModel):
     query: str
     user_id: str
     conversation_history: Optional[List[ChatMessage]] = None
-    retriever_type: Optional[Literal["vector", "hybrid"]] = "hybrid"
     top_k: Optional[int] = None
 
 
@@ -41,7 +40,7 @@ class ConversationResponse(BaseModel):
 # Dependency to get the conversation service
 def get_conversation_service() -> ConversationService:
     """Dependency injection for ConversationService."""
-    from src.api.main import retrieval_service
+    from src.api.main import retrieval_service, settings
     conversation_service = ConversationService(
         retrieval_service=retrieval_service,
         enable_query_rewrite=True,
@@ -74,21 +73,22 @@ async def chat(
         response_text = ""
         retrieved_nodes = []
         
+        from src.api.main import settings
         async for token in service.process_query(
             query=request.query,
             user_id=request.user_id,
             conversation_history=request.conversation_history,
-            retriever_type=request.retriever_type,
+            retriever_type=settings.default_retriever_type,
             top_k=request.top_k,
         ):
             response_text += token
         
         # For the non-streaming endpoint, we need to retrieve the context separately
         # to include it in the response
-        from src.api.main import retrieval_service
+        from src.api.main import retrieval_service, settings
         retrieved_nodes = await retrieval_service.aretrieve(
             query=request.query,
-            retriever_type=request.retriever_type,  # type: ignore
+            retriever_type=settings.default_retriever_type,  # type: ignore
             top_k=request.top_k,
             process_query=True,
         )
@@ -135,11 +135,12 @@ async def chat_stream(
     """
     async def generate():
         try:
+            from src.api.main import settings
             async for token in service.process_query(
                 query=request.query,
                 user_id=request.user_id,
                 conversation_history=request.conversation_history,
-                retriever_type=request.retriever_type,
+                retriever_type=settings.default_retriever_type,
                 top_k=request.top_k,
             ):
                 yield token
