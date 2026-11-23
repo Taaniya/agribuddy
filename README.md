@@ -9,16 +9,24 @@ Dependencies:
 
 Refer [Project setup](docs/Set_up_instructions.md) for instructions to set up this project in local.
 
-Once the set up is done, follow below steps - 
+Once the set up is done, follow below steps -
 1. Start Docker Desktop:
-   * Open Docker Desktop from your Applications folder 
+   * Open Docker Desktop from your Applications folder
    * Or run: open -a Docker
 
-2. Launch the application once set up is done.
+2. Launch the backend API:
 
 ```aiignore
 uvicorn src.api.main:app --reload --host 0.0.0.0 --port 8000
 ```
+
+3. Launch the Streamlit frontend (in a new terminal):
+
+```aiignore
+streamlit run frontend/app.py
+```
+
+The frontend will be available at http://localhost:8501
 
 
 # Project structure
