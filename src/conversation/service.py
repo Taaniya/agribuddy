@@ -43,7 +43,6 @@ class ConversationService:
         self,
         query: str,
         user_id: str,
-        conversation_history: Optional[List[ChatMessage]] = None,
         retriever_type: Optional[str] = None,
         top_k: Optional[int] = None,
     ) -> AsyncGenerator[str, None]:
@@ -52,18 +51,19 @@ class ConversationService:
         Args:
             query: The user's query
             user_id: Unique identifier for the user
-            conversation_history: Optional list of previous conversation messages
             retriever_type: Type of retriever to use ('vector' or 'hybrid')
             top_k: Number of documents to retrieve
             
         Yields:
             Streamed response tokens
         """
+        conversation_history = self.get_conversation_history(user_id)
+
         try:
             logger.info(f"Processing query for user {user_id}: {query[:100]}")
             
             # Step 1: Rewrite query if enabled and conversation history is provided
-            if self._enable_query_rewrite and conversation_history:
+            if self._enable_query_rewrite and len(conversation_history):
                 rewritten_query = await self._generator.rewrite_query(
                     query=query,
                     conversation_history=conversation_history
@@ -103,3 +103,7 @@ class ConversationService:
         except Exception as e:
             logger.error(f"Error in process_query: {str(e)}", exc_info=True)
             raise
+
+    @staticmethod
+    def get_conversation_history(self, user_id: str) -> Optional[List[ChatMessage]]:
+        return []

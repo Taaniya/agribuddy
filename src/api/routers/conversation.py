@@ -18,7 +18,6 @@ router = APIRouter(prefix="/conversation", tags=["conversation"])
 class ConversationRequest(BaseModel):
     query: str
     user_id: str
-    conversation_history: Optional[List[ChatMessage]] = None
     top_k: Optional[int] = None
 
 
@@ -77,7 +76,6 @@ async def chat(
         async for token in service.process_query(
             query=request.query,
             user_id=request.user_id,
-            conversation_history=request.conversation_history,
             retriever_type=settings.default_retriever_type,
             top_k=request.top_k,
         ):
@@ -139,7 +137,6 @@ async def chat_stream(
             async for token in service.process_query(
                 query=request.query,
                 user_id=request.user_id,
-                conversation_history=request.conversation_history,
                 retriever_type=settings.default_retriever_type,
                 top_k=request.top_k,
             ):
