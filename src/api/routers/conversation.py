@@ -2,9 +2,11 @@
 
 import logging
 from typing import List, Optional, Literal
+from uuid import UUID, uuid4
+from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from fastapi.responses import StreamingResponse
 
 from src.conversation.service import ConversationService
@@ -12,14 +14,15 @@ from src.generation.prompt_templates.chat_template import ChatMessage
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/conversation", tags=["conversation"])
+router = APIRouter(prefix="/chat", tags=["chat"])
 
 
-class ConversationRequest(BaseModel):
+class ChatRequest(BaseModel):
     query: str
     user_id: str
-    top_k: Optional[int] = None
-
+    chat_id: UUID = Field(default_factory=uuid4)
+    session_id: UUID = Field(default_factory=uuid4)
+    created_at: datetime = Field(default_factory=datetime.now)
 
 class RetrievedNode(BaseModel):
     node_id: str
@@ -28,12 +31,14 @@ class RetrievedNode(BaseModel):
     metadata: dict
 
 
-class ConversationResponse(BaseModel):
+class ChatResponse(BaseModel):
     query: str
-    user_id: str
+    user_id: UUID
     response: str
-    retrieved_context: List[RetrievedNode]
+    retrieved_context: List[RetrievedNode] = None
     context_count: int
+    chat_id: UUID
+    session_id: UUID
 
 
 # Dependency to get the conversation service
@@ -47,9 +52,9 @@ def get_conversation_service() -> ConversationService:
     return conversation_service
 
 
-@router.post("", response_model=ConversationResponse)
+@router.post("", response_model=ChatResponse)
 async def chat(
-    request: ConversationRequest,
+    request: ChatRequest,
     service: ConversationService = Depends(get_conversation_service),
 ):
     """
@@ -65,7 +70,7 @@ async def chat(
         service: ConversationService instance for processing
         
     Returns:
-        ConversationResponse: Generated response with retrieved context
+        ChatResponse: Generated response with retrieved context
     """
     try:
         # Collect the complete response
@@ -101,12 +106,14 @@ async def chat(
             for node in retrieved_nodes
         ]
         
-        return ConversationResponse(
+        return ChatResponse(
             query=request.query,
-            user_id=request.user_id,
+            user_id=UUID(request.user_id),
             response=response_text,
             retrieved_context=retrieved_context,
             context_count=len(retrieved_context),
+            chat_id=request.chat_id,
+            session_id=request.session_id,
         )
     except Exception as e:
         logger.error(f"Conversation processing failed: {str(e)}", exc_info=True)
@@ -115,7 +122,7 @@ async def chat(
 
 @router.post("/stream")
 async def chat_stream(
-    request: ConversationRequest,
+    request: ChatRequest,
     service: ConversationService = Depends(get_conversation_service),
 ):
     """
@@ -138,7 +145,6 @@ async def chat_stream(
                 query=request.query,
                 user_id=request.user_id,
                 retriever_type=settings.default_retriever_type,
-                top_k=request.top_k,
             ):
                 yield token
         except Exception as e:

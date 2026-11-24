@@ -4,7 +4,9 @@
 Tech stack by functional layers to show exactly how data and inference flow through the system:
 * **Document Parsing & Ingestion:** Docling — Used for high-fidelity document parsing, layout analysis, and chunk-ready text extraction.
 * **Orchestration & Data Framework:** LlamaIndex — Manages the RAG pipeline data workflow, including data ingestion, node parsing, index management, and query routing.
-* **Vector Embeddings:** [Qwen-3-Embedding-0.6B Model](https://ollama.com/library/qwen3-embedding) (`qwen3-embedding:0.6b`) — Generates high-density semantic vector representations of text chunks for indexing and retrieval. This model version is best for high-throughput, low-latency, or edge/CPU deployments.
+* **Vector Embeddings:** 
+  * [Qwen-3-Embedding-0.6B Model](https://ollama.com/library/qwen3-embedding) (`qwen3-embedding:0.6b`) — Generates high-density semantic vector representations of text chunks for indexing and retrieval. This model version is best for high-throughput, low-latency, or edge/CPU deployments. 
+  * Outputs up to 1,024 dimensions by default.
 * **Local Inference & Model Serving:** Ollama — Serves as the orchestration layer for running, managing, and containerizing local LLMs and embedding models.
 * **Large Language Model (LLM):** [Qwen3-8B](https://ollama.com/library/qwen3:8b) (4-bit Quantized) — A resource-optimized, quantized local LLM utilized for synthesis, reasoning, and generating the final response.
 * **Database for hybrid search:** Weaviate - Open-source database capable of running hybrid search in production.  combines BM25 keyword search with HNSW vector indexing using relative score fusion by default.

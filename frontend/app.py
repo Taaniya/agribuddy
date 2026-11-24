@@ -6,6 +6,7 @@ A beautiful, modern interface for querying agricultural knowledge using AI.
 
 import os
 import uuid
+from datetime import datetime
 import requests
 import streamlit as st
 from streamlit_extras.colored_header import colored_header
@@ -92,11 +93,13 @@ def display_chat_message(role: str, content: str, user_id: str = None):
 def send_query_to_backend(query: str, user_id: str):
     """Send query to backend and stream the response."""
     try:
-        url = f"{BACKEND_URL}/conversation/stream"
+        url = f"{BACKEND_URL}/chat/stream"
         payload = {
             "query": query,
             "user_id": user_id,
-            "top_k": 5
+            "chat_id": str(uuid.uuid4()),
+            "session_id": str(uuid.uuid4()),
+            "created_at": datetime.now().isoformat()
         }
         
         response = requests.post(

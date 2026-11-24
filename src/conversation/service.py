@@ -44,7 +44,6 @@ class ConversationService:
         query: str,
         user_id: str,
         retriever_type: Optional[str] = None,
-        top_k: Optional[int] = None,
     ) -> AsyncGenerator[str, None]:
         """Process a user query through the complete conversation pipeline.
         
@@ -58,6 +57,7 @@ class ConversationService:
             Streamed response tokens
         """
         conversation_history = self.get_conversation_history(user_id)
+        top_k = 5
 
         try:
             logger.info(f"Processing query for user {user_id}: {query[:100]}")
