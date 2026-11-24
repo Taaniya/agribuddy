@@ -148,14 +148,16 @@ Done -
 * Launch the app with basic workflow - UI takes user query, FE invokes backend API, rewrites, performs retrieval and generates response
 
 Next steps -
+* Enable Google SSO / Oauth / Access control
 * Set up UI with 2 buttons - set up (to ingest documents & set up vector and BM25 index), reset to delete the indices from weaviate DB 
 * Set up tracing at the end. 
 * Set up API for retrieval (for testing purpose)
-* Launch the app - invoke ingestion. (Maintain documents already stored in project directory)
 * Package the entire app code using Docker. Add all the services / databases required to run our app into `compose.yaml` file so that anyone setting up this project can spin up the entire stack at once by running `docker compose up --build`
 * Add reranking
 * Include citations in response on UI
-
+* Refine and check chunking
+* Ingest remaining docs in DB
+* Switch to hybrid retrieval as default type
 
 
 ## Artifacts to maintain for documentation -
