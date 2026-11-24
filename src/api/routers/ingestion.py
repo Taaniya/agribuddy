@@ -29,7 +29,7 @@ class DeleteCollectionResponse(BaseModel):
 # Dependency to get the ingestion service
 def get_ingestion_service() -> IngestionService:
     """Dependency injection for IngestionService."""
-    from src.api.main import ingestion_service
+    from main import ingestion_service
     return ingestion_service
 
 

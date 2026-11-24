@@ -9,8 +9,6 @@ from src.models.database.db_models import ChatMessage, ChatSession, User, Messag
 
 logger = logging.getLogger(__name__)
 
-EMAIL="abc@gmail.com"
-
 def persist_chat_message(
     session_id: UUID,
     role: MessageRole,
@@ -67,8 +65,8 @@ def create_chat_session(
         # First ensure user exists
         user = db.query(User).filter(User.id == user_id).first()
         if not user:
-            # Create user if doesn't exist
-            user = User(id=user_id, email=EMAIL)
+            # Create user if doesn't exist with unique email
+            user = User(id=user_id, email=f"user_{user_id}@temp.local")
             db.add(user)
             db.commit()
             db.refresh(user)

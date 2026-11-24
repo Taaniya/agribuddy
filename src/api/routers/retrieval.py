@@ -37,7 +37,7 @@ class RetrievalResponse(BaseModel):
 # Dependency to get the retrieval service
 def get_retrieval_service() -> RetrievalService:
     """Dependency injection for RetrievalService."""
-    from src.api.main import retrieval_service
+    from main import retrieval_service
     return retrieval_service
 
 

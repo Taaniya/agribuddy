@@ -3,19 +3,20 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from src.config import Settings
-from src.ingestion.vector_store.weaviate_client import DockerWeaviateProvider
-from src.services.ingestion.service import IngestionService
+from src.config import settings
+
 from src.retrieval.service import RetrievalService
+from services.conversation.service import ConversationService
 from src.api.routers import ingestion as ingestion_router
 from src.api.routers import retrieval as retrieval_router
+from src.services.ingestion.service import IngestionService
 from src.api.routers import conversation as conversation_router
+from src.ingestion.vector_store.weaviate_client import DockerWeaviateProvider
 
 logger = logging.getLogger(__name__)
 
 
 # Global service instances
-settings: Settings = None
 weaviate_provider: DockerWeaviateProvider = None
 ingestion_service: IngestionService = None
 retrieval_service: RetrievalService = None
@@ -24,24 +25,26 @@ retrieval_service: RetrievalService = None
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Lifespan context manager for startup and shutdown events."""
-    global settings, weaviate_provider, ingestion_service, retrieval_service
+    global weaviate_provider
     logger.info("Starting AgriBuddy API...")
     
     # Initialize shared resources
-    settings = Settings()
     weaviate_provider = await DockerWeaviateProvider.create_async(config=settings)
     
     # Initialize services with shared provider
-    ingestion_service = IngestionService(config=settings, store_provider=weaviate_provider)
-    retrieval_service = RetrievalService(
+    app.state.ingestion_service = IngestionService(config=settings, store_provider=weaviate_provider)
+    app.state.retrieval_service = RetrievalService(
         vector_store_provider=weaviate_provider,
-        default_retriever_type="hybrid",
+        default_retriever_type=settings.default_retriever_type,
         similarity_top_k=5,
         hybrid_alpha=0.5,
         enable_query_processing=True,
         config=settings
     )
-    
+    app.state.conversation_service = ConversationService(
+        retrieval_service=app.state.retrieval_service,
+        enable_query_rewrite=True,
+    )
     yield
     logger.info("Shutting down AgriBuddy API...")
     # Cleanup connections if needed

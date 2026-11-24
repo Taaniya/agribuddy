@@ -154,6 +154,7 @@ Next steps -
 * Launch the app - invoke ingestion. (Maintain documents already stored in project directory)
 * Package the entire app code using Docker. Add all the services / databases required to run our app into `compose.yaml` file so that anyone setting up this project can spin up the entire stack at once by running `docker compose up --build`
 * Add reranking
+* Include citations in response on UI
 
 
 

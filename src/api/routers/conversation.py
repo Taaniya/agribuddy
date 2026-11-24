@@ -2,13 +2,13 @@
 
 import logging
 
-from uuid import UUID, uuid4
-
-from fastapi import APIRouter, HTTPException, Depends
-
+from uuid import UUID
+from src.config import settings
+from fastapi import Request, APIRouter, HTTPException, Depends
 from fastapi.responses import StreamingResponse
 
-from src.conversation.service import ConversationService
+from src.services.conversation import ConversationService
+from src.retrieval import RetrievalService
 from src.models.conversation import ChatRequest, ChatResponse, RetrievedNode, SessionCreate, SessionResponse, SessionListResponse, MessageResponse
 
 logger = logging.getLogger(__name__)
@@ -17,14 +17,13 @@ router = APIRouter(prefix="/chat", tags=["chat"])
 
 
 # Dependency to get the conversation service
-def get_conversation_service() -> ConversationService:
+def get_conversation_service(request: Request) -> ConversationService:
     """Dependency injection for ConversationService."""
-    from src.api.main import retrieval_service, settings
-    conversation_service = ConversationService(
-        retrieval_service=retrieval_service,
-        enable_query_rewrite=True,
-    )
-    return conversation_service
+    return request.app.state.conversation_service
+
+def get_retrieval_service(request: Request) -> RetrievalService:
+    """Dependency injection for RetrievalService"""
+    return request.app.state.retrieval_service
 
 
 # Session Management Endpoints
@@ -117,70 +116,71 @@ async def delete_session(
         raise HTTPException(status_code=500, detail=f"Failed to delete session: {str(e)}")
 
 
-@router.post("/sessions/{session_id}", response_model=ChatResponse)
-async def chat(
-    session_id: UUID,
-    request: ChatRequest,
-    service: ConversationService = Depends(get_conversation_service),
-):
-    """
-    Process a user query through the complete conversation pipeline.
-
-    This endpoint orchestrates:
-    1. Query rewriting (using conversation history if provided)
-    2. Document retrieval from the knowledge base
-    3. Response generation using retrieved context
-
-    Args:
-        session_id: Session UUID for the conversation
-        request: Conversation request with query, user_id, and optional parameters
-        service: ConversationService instance for processing
-
-    Returns:
-        ChatResponse: Generated response with retrieved context
-    """
-    try:
-        # Collect the complete response
-        response_text = ""
-        retrieved_nodes = []
-
-        from src.api.main import settings
-        async for token in service.process_query(request,
-            retriever_type=settings.default_retriever_type,
-        ):
-            response_text += token
-
-        # For the non-streaming endpoint, we need to retrieve the context separately
-        # to include it in the response
-        from src.api.main import retrieval_service, settings
-        retrieved_nodes = await retrieval_service.aretrieve(
-            query=request.query,
-            retriever_type=settings.default_retriever_type,  # type: ignore
-            process_query=True,
-        )
-
-        retrieved_context = [
-            RetrievedNode(
-                node_id=node.node_id,
-                text=node.text,
-                score=node.score if node.score is not None else 0.0,
-                metadata=node.metadata,
-            )
-            for node in retrieved_nodes
-        ]
-
-        return ChatResponse(
-            query=request.query,
-            user_id=UUID(request.user_id),
-            response=response_text,
-            retrieved_context=retrieved_context,
-            context_count=len(retrieved_context),
-            chat_id=request.chat_id,
-            session_id=session_id,
-        )
-    except Exception as e:
-        logger.error(f"Conversation processing failed: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Conversation processing failed: {str(e)}")
+# @router.post("/sessions/{session_id}", response_model=ChatResponse)
+# async def chat(
+#     session_id: UUID,
+#     request: ChatRequest,
+#     retrieval_service: RetrievalService = Depends(get_retrieval_service),
+#     conversation_service: ConversationService = Depends(get_conversation_service),
+# ):
+#     """
+#     Process a user query through the complete conversation pipeline.
+#
+#     This endpoint orchestrates:
+#     1. Query rewriting (using conversation history if provided)
+#     2. Document retrieval from the knowledge base
+#     3. Response generation using retrieved context
+#
+#     Args:
+#         session_id: Session UUID for the conversation
+#         request: Conversation request with query, user_id, and optional parameters
+#         retrieval_service: RetrievalService instance
+#         conversation_service: ConversationService instance for processing
+#
+#     Returns:
+#         ChatResponse: Generated response with retrieved context
+#     """
+#     try:
+#         # Collect the complete response
+#         response_text = ""
+#         retrieved_nodes = []
+#
+#         from src.config import settings
+#         async for token in conversation_service.process_query(request,
+#             retriever_type=settings.default_retriever_type,
+#         ):
+#             response_text += token
+#
+#         # For the non-streaming endpoint, we need to retrieve the context separately
+#         # to include it in the response
+#         retrieved_nodes = await retrieval_service.aretrieve(
+#             query=request.query,
+#             retriever_type=settings.default_retriever_type,  # type: ignore
+#             process_query=True,
+#         )
+#
+#         retrieved_context = [
+#             RetrievedNode(
+#                 node_id=node.node_id,
+#                 text=node.text,
+#                 score=node.score if node.score is not None else 0.0,
+#                 metadata=node.metadata,
+#             )
+#             for node in retrieved_nodes
+#         ]
+#
+#         return ChatResponse(
+#             query=request.query,
+#             user_id=UUID(request.user_id),
+#             response=response_text,
+#             retrieved_context=retrieved_context,
+#             context_count=len(retrieved_context),
+#             chat_id=request.chat_id,
+#             session_id=session_id,
+#         )
+#     except Exception as e:
+#         logger.error(f"Conversation processing failed: {str(e)}", exc_info=True)
+#         raise HTTPException(status_code=500, detail=f"Conversation processing failed: {str(e)}")
 
 
 @router.post("/sessions/{session_id}/stream")
@@ -205,8 +205,8 @@ async def chat_stream(
     """
     async def generate():
         try:
-            from src.api.main import settings
-            async for token in service.process_query(request
+            async for token in service.process_query(request,
+                retriever_type=settings.default_retriever_type,
             ):
                 yield token
         except Exception as e:

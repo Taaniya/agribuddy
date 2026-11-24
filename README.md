@@ -17,7 +17,7 @@ Once the set up is done, follow below steps -
 2. Launch the backend API:
 
 ```aiignore
-uvicorn src.api.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 3. Launch the Streamlit frontend (in a new terminal):

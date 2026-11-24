@@ -69,7 +69,7 @@ class ConversationService:
         )
 
         try:
-            logger.info(f"Processing query for user {request.user_id}: {query[:100]}")
+            logger.info(f"\n Processing query for user {request.user_id}: {query[:100]}")
             
             # Step 1: Rewrite query if enabled and conversation history is provided
             if self._enable_query_rewrite and len(conversation_history):

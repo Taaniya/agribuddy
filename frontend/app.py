@@ -196,8 +196,9 @@ def main():
     add_vertical_space(2)
     
     # Initialize user_id in session state
+    # TODO: Replace with Google OAuth/SSO login when implemented
     if "user_id" not in st.session_state:
-        st.session_state.user_id = str(uuid.uuid4())
+        st.session_state.user_id = "00000000-0000-0000-0000-000000000001"
     
     # Initialize sessions list in session state
     if "sessions" not in st.session_state:
