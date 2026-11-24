@@ -78,9 +78,7 @@ async def chat(
         retrieved_nodes = []
         
         from src.api.main import settings
-        async for token in service.process_query(
-            query=request.query,
-            user_id=request.user_id,
+        async for token in service.process_query(request,
             retriever_type=settings.default_retriever_type,
         ):
             response_text += token
@@ -139,10 +137,7 @@ async def chat_stream(
     async def generate():
         try:
             from src.api.main import settings
-            async for token in service.process_query(
-                query=request.query,
-                user_id=request.user_id,
-                retriever_type=settings.default_retriever_type,
+            async for token in service.process_query(request
             ):
                 yield token
         except Exception as e:

@@ -1,13 +1,15 @@
 """Conversation service orchestrating query rewriting, retrieval, and generation."""
 
 import logging
+from uuid import UUID
 from typing import List, Optional, AsyncGenerator
 
-from llama_index.core.schema import NodeWithScore
-
+from api.routers.conversation import ChatRequest
 from src.generation.generator import ResponseGenerator
 from src.generation.prompt_templates.chat_template import ChatMessage
+from src.models.database.models import MessageRole
 from src.retrieval.service import RetrievalService
+from src.utils.database import persist_chat_message
 from src.utils.logging_config import setup_logging
 
 setup_logging()
@@ -41,26 +43,33 @@ class ConversationService:
 
     async def process_query(
         self,
-        query: str,
-        user_id: str,
+        request: ChatRequest,
         retriever_type: Optional[str] = None,
     ) -> AsyncGenerator[str, None]:
         """Process a user query through the complete conversation pipeline.
         
         Args:
-            query: The user's query
-            user_id: Unique identifier for the user
+            request: ChatRequest object containing query, user_id, session_id, and other metadata
             retriever_type: Type of retriever to use ('vector' or 'hybrid')
-            top_k: Number of documents to retrieve
             
         Yields:
             Streamed response tokens
         """
-        conversation_history = self.get_conversation_history(user_id)
+
+        conversation_history = self.get_conversation_history(request.user_id)
         top_k = 5
+        query = request.query
+
+        # Persist user message to database
+        persist_chat_message(
+            session_id=request.session_id,
+            role=MessageRole.user,
+            content=query,
+            metadata_json={"chat_id": str(request.chat_id), "user_id": request.user_id}
+        )
 
         try:
-            logger.info(f"Processing query for user {user_id}: {query[:100]}")
+            logger.info(f"Processing query for user {request.user_id}: {query[:100]}")
             
             # Step 1: Rewrite query if enabled and conversation history is provided
             if self._enable_query_rewrite and len(conversation_history):
