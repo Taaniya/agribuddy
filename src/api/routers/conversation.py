@@ -82,7 +82,6 @@ async def chat(
             query=request.query,
             user_id=request.user_id,
             retriever_type=settings.default_retriever_type,
-            top_k=request.top_k,
         ):
             response_text += token
         
@@ -92,7 +91,6 @@ async def chat(
         retrieved_nodes = await retrieval_service.aretrieve(
             query=request.query,
             retriever_type=settings.default_retriever_type,  # type: ignore
-            top_k=request.top_k,
             process_query=True,
         )
         
