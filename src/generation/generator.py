@@ -124,7 +124,7 @@ class ResponseGenerator:
             )
             
             # Convert to LLM client format
-            llm_messages = self._convert_to_llm_messages(template_messages)
+            llm_messages:  List[LLMChatMessage] = self._convert_to_llm_messages(template_messages)
             
             # Stream response
             async for token in self.llm_client.generate_stream(llm_messages):

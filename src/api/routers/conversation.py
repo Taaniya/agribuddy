@@ -1,44 +1,19 @@
 """Conversation API router."""
 
 import logging
-from typing import List, Optional, Literal
+
 from uuid import UUID, uuid4
-from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Depends
-from pydantic import BaseModel, Field
+
 from fastapi.responses import StreamingResponse
 
 from src.conversation.service import ConversationService
-from src.generation.prompt_templates.chat_template import ChatMessage
+from src.models.conversation import ChatRequest, ChatResponse, RetrievedNode, SessionCreate, SessionResponse, SessionListResponse, MessageResponse
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/chat", tags=["chat"])
-
-
-class ChatRequest(BaseModel):
-    query: str
-    user_id: str
-    chat_id: UUID = Field(default_factory=uuid4)
-    session_id: UUID = Field(default_factory=uuid4)
-    created_at: datetime = Field(default_factory=datetime.now)
-
-class RetrievedNode(BaseModel):
-    node_id: str
-    text: str
-    score: float
-    metadata: dict
-
-
-class ChatResponse(BaseModel):
-    query: str
-    user_id: UUID
-    response: str
-    retrieved_context: List[RetrievedNode] = None
-    context_count: int
-    chat_id: UUID
-    session_id: UUID
 
 
 # Dependency to get the conversation service
@@ -52,23 +27,115 @@ def get_conversation_service() -> ConversationService:
     return conversation_service
 
 
-@router.post("", response_model=ChatResponse)
+# Session Management Endpoints
+
+@router.post("/sessions", response_model=SessionResponse, status_code=201)
+async def create_session(
+    request: SessionCreate,
+    service: ConversationService = Depends(get_conversation_service),
+):
+    """
+    Create a new chat session.
+    
+    Args:
+        request: Session creation request with user_id and optional title
+        service: ConversationService instance
+        
+    Returns:
+        SessionResponse: Created session with session_id
+    """
+    try:
+        session = service.create_session(user_id=request.user_id, title=request.title)
+        return session
+    except Exception as e:
+        logger.error(f"Failed to create session: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to create session: {str(e)}")
+
+
+@router.get("/sessions", response_model=SessionListResponse)
+async def list_sessions(
+    user_id: str,
+    service: ConversationService = Depends(get_conversation_service),
+):
+    """
+    List all chat sessions for a user.
+    
+    Args:
+        user_id: User ID to filter sessions
+        service: ConversationService instance
+        
+    Returns:
+        SessionListResponse: List of sessions
+    """
+    try:
+        sessions = service.list_sessions(user_id=user_id)
+        return SessionListResponse(sessions=sessions)
+    except Exception as e:
+        logger.error(f"Failed to list sessions: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to list sessions: {str(e)}")
+
+
+@router.get("/sessions/{session_id}/messages", response_model=list[MessageResponse])
+async def get_session_messages(
+    session_id: UUID,
+    service: ConversationService = Depends(get_conversation_service),
+):
+    """
+    Get all messages for a specific session.
+    
+    Args:
+        session_id: Session UUID
+        service: ConversationService instance
+        
+    Returns:
+        List of messages in the session
+    """
+    try:
+        messages = service.get_session_messages(session_id=session_id)
+        return messages
+    except Exception as e:
+        logger.error(f"Failed to get session messages: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to get session messages: {str(e)}")
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+async def delete_session(
+    session_id: UUID,
+    service: ConversationService = Depends(get_conversation_service),
+):
+    """
+    Delete a chat session.
+    
+    Args:
+        session_id: Session UUID
+        service: ConversationService instance
+    """
+    try:
+        service.delete_session(session_id=session_id)
+    except Exception as e:
+        logger.error(f"Failed to delete session: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to delete session: {str(e)}")
+
+
+@router.post("/sessions/{session_id}", response_model=ChatResponse)
 async def chat(
+    session_id: UUID,
     request: ChatRequest,
     service: ConversationService = Depends(get_conversation_service),
 ):
     """
     Process a user query through the complete conversation pipeline.
-    
+
     This endpoint orchestrates:
     1. Query rewriting (using conversation history if provided)
     2. Document retrieval from the knowledge base
     3. Response generation using retrieved context
-    
+
     Args:
+        session_id: Session UUID for the conversation
         request: Conversation request with query, user_id, and optional parameters
         service: ConversationService instance for processing
-        
+
     Returns:
         ChatResponse: Generated response with retrieved context
     """
@@ -76,13 +143,13 @@ async def chat(
         # Collect the complete response
         response_text = ""
         retrieved_nodes = []
-        
+
         from src.api.main import settings
         async for token in service.process_query(request,
             retriever_type=settings.default_retriever_type,
         ):
             response_text += token
-        
+
         # For the non-streaming endpoint, we need to retrieve the context separately
         # to include it in the response
         from src.api.main import retrieval_service, settings
@@ -91,7 +158,7 @@ async def chat(
             retriever_type=settings.default_retriever_type,  # type: ignore
             process_query=True,
         )
-        
+
         retrieved_context = [
             RetrievedNode(
                 node_id=node.node_id,
@@ -101,7 +168,7 @@ async def chat(
             )
             for node in retrieved_nodes
         ]
-        
+
         return ChatResponse(
             query=request.query,
             user_id=UUID(request.user_id),
@@ -109,15 +176,16 @@ async def chat(
             retrieved_context=retrieved_context,
             context_count=len(retrieved_context),
             chat_id=request.chat_id,
-            session_id=request.session_id,
+            session_id=session_id,
         )
     except Exception as e:
         logger.error(f"Conversation processing failed: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Conversation processing failed: {str(e)}")
 
 
-@router.post("/stream")
+@router.post("/sessions/{session_id}/stream")
 async def chat_stream(
+    session_id: UUID,
     request: ChatRequest,
     service: ConversationService = Depends(get_conversation_service),
 ):
@@ -128,6 +196,7 @@ async def chat_stream(
     but streams the response tokens as they are generated for a better user experience.
     
     Args:
+        session_id: Session UUID for the conversation
         request: Conversation request with query, user_id, and optional parameters
         service: ConversationService instance for processing
         

@@ -4,12 +4,12 @@ import logging
 from uuid import UUID
 from typing import List, Optional, AsyncGenerator
 
-from api.routers.conversation import ChatRequest
+from src.models.conversation import ChatRequest, SessionResponse, MessageResponse
 from src.generation.generator import ResponseGenerator
 from src.generation.prompt_templates.chat_template import ChatMessage
-from src.models.database.models import MessageRole
+from src.models.database.db_models import MessageRole
 from src.retrieval.service import RetrievalService
-from src.utils.database import persist_chat_message
+from src.utils.database import persist_chat_message, create_chat_session, list_user_sessions, get_session_messages, delete_chat_session
 from src.utils.logging_config import setup_logging
 
 setup_logging()
@@ -56,7 +56,7 @@ class ConversationService:
             Streamed response tokens
         """
 
-        conversation_history = self.get_conversation_history(request.user_id)
+        conversation_history = self.get_conversation_history(request.session_id)
         top_k = 5
         query = request.query
 
@@ -113,5 +113,97 @@ class ConversationService:
             logger.error(f"Error in process_query: {str(e)}", exc_info=True)
             raise
 
-    def get_conversation_history(self, user_id: str) -> Optional[List[ChatMessage]]:
-        return []
+    def get_conversation_history(self, session_id: UUID) -> Optional[List[ChatMessage]]:
+        """Get conversation history for a specific session.
+        
+        Args:
+            session_id: The session UUID
+            
+        Returns:
+            List of ChatMessage objects for the session
+        """
+        messages = get_session_messages(session_id)
+        
+        # Convert to ChatMessage format for the generator
+        chat_messages = []
+        for msg in messages:
+            chat_messages.append(
+                ChatMessage(
+                    role=msg.role.value,
+                    content=msg.content
+                )
+            )
+        return chat_messages
+
+    def create_session(self, user_id: str, title: str = "New Conversation") -> SessionResponse:
+        """Create a new chat session.
+        
+        Args:
+            user_id: The user ID
+            title: Optional title for the session
+            
+        Returns:
+            SessionResponse with session details
+        """
+        session = create_chat_session(user_id=user_id, title=title)
+        if session:
+            return SessionResponse(
+                session_id=session.id,
+                user_id=str(session.user_id),
+                title=session.title,
+                created_at=session.created_at,
+                updated_at=session.updated_at
+            )
+        raise Exception("Failed to create session")
+
+    def list_sessions(self, user_id: str) -> List[SessionResponse]:
+        """List all sessions for a user.
+        
+        Args:
+            user_id: The user ID
+            
+        Returns:
+            List of SessionResponse objects
+        """
+        sessions = list_user_sessions(user_id)
+        return [
+            SessionResponse(
+                session_id=session.id,
+                user_id=str(session.user_id),
+                title=session.title,
+                created_at=session.created_at,
+                updated_at=session.updated_at
+            )
+            for session in sessions
+        ]
+
+    def get_session_messages(self, session_id: UUID) -> List[MessageResponse]:
+        """Get all messages for a session.
+        
+        Args:
+            session_id: The session UUID
+            
+        Returns:
+            List of MessageResponse objects
+        """
+        messages = get_session_messages(session_id)
+        return [
+            MessageResponse(
+                id=msg.id,
+                session_id=msg.session_id,
+                role=msg.role.value,
+                content=msg.content,
+                created_at=msg.created_at
+            )
+            for msg in messages
+        ]
+
+    def delete_session(self, session_id: UUID) -> None:
+        """Delete a session.
+        
+        Args:
+            session_id: The session UUID
+        """
+        success = delete_chat_session(session_id)
+        if not success:
+            raise Exception("Failed to delete session")

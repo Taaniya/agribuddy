@@ -11,7 +11,7 @@
 
 
 import os
-from db.connection import Base              # 1. Import your Base metadata from models.py
+from db.connection import Base              # 1. Import your Base metadata from db_models.py
 from sqlalchemy import pool
 from alembic import context
 from dotenv import load_dotenv

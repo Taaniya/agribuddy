@@ -90,15 +90,15 @@ def display_chat_message(role: str, content: str, user_id: str = None):
         """, unsafe_allow_html=True)
 
 
-def send_query_to_backend(query: str, user_id: str):
+def send_query_to_backend(query: str, user_id: str, session_id: str):
     """Send query to backend and stream the response."""
     try:
-        url = f"{BACKEND_URL}/chat/stream"
+        url = f"{BACKEND_URL}/chat/sessions/{session_id}/stream"
         payload = {
             "query": query,
             "user_id": user_id,
             "chat_id": str(uuid.uuid4()),
-            "session_id": str(uuid.uuid4()),
+            "session_id": session_id,
             "created_at": datetime.now().isoformat()
         }
         
@@ -119,6 +119,70 @@ def send_query_to_backend(query: str, user_id: str):
         return None
 
 
+def create_session(user_id: str, title: str = "New Conversation"):
+    """Create a new session."""
+    try:
+        url = f"{BACKEND_URL}/chat/sessions"
+        payload = {
+            "user_id": user_id,
+            "title": title
+        }
+        response = requests.post(url, json=payload, timeout=30)
+        if response.status_code == 201:
+            return response.json()
+        else:
+            st.error(f"Failed to create session: {response.status_code} - {response.text}")
+            return None
+    except requests.exceptions.RequestException as e:
+        st.error(f"Connection error: {str(e)}")
+        return None
+
+
+def list_sessions(user_id: str):
+    """List all sessions for a user."""
+    try:
+        url = f"{BACKEND_URL}/chat/sessions?user_id={user_id}"
+        response = requests.get(url, timeout=30)
+        if response.status_code == 200:
+            return response.json()
+        else:
+            st.error(f"Failed to list sessions: {response.status_code} - {response.text}")
+            return None
+    except requests.exceptions.RequestException as e:
+        st.error(f"Connection error: {str(e)}")
+        return None
+
+
+def get_session_messages(session_id: str):
+    """Get messages for a session."""
+    try:
+        url = f"{BACKEND_URL}/chat/sessions/{session_id}/messages"
+        response = requests.get(url, timeout=30)
+        if response.status_code == 200:
+            return response.json()
+        else:
+            st.error(f"Failed to get session messages: {response.status_code} - {response.text}")
+            return None
+    except requests.exceptions.RequestException as e:
+        st.error(f"Connection error: {str(e)}")
+        return None
+
+
+def delete_session(session_id: str):
+    """Delete a session."""
+    try:
+        url = f"{BACKEND_URL}/chat/sessions/{session_id}"
+        response = requests.delete(url, timeout=30)
+        if response.status_code == 204:
+            return True
+        else:
+            st.error(f"Failed to delete session: {response.status_code} - {response.text}")
+            return False
+    except requests.exceptions.RequestException as e:
+        st.error(f"Connection error: {str(e)}")
+        return False
+
+
 def main():
     """Main Streamlit application."""
     
@@ -131,6 +195,27 @@ def main():
     
     add_vertical_space(2)
     
+    # Initialize user_id in session state
+    if "user_id" not in st.session_state:
+        st.session_state.user_id = str(uuid.uuid4())
+    
+    # Initialize sessions list in session state
+    if "sessions" not in st.session_state:
+        st.session_state.sessions = []
+    
+    # Initialize current session_id in session state
+    if "current_session_id" not in st.session_state:
+        st.session_state.current_session_id = None
+    
+    # Load sessions from backend
+    if not st.session_state.sessions:
+        sessions_data = list_sessions(st.session_state.user_id)
+        if sessions_data:
+            st.session_state.sessions = sessions_data["sessions"]
+            # Set current session to the most recent one
+            if st.session_state.sessions:
+                st.session_state.current_session_id = str(st.session_state.sessions[0]["session_id"])
+    
     # Sidebar
     with st.sidebar:
         st.header("⚙️ Settings")
@@ -141,6 +226,63 @@ def main():
             value=BACKEND_URL,
             help="URL of the AgriBuddy backend API"
         )
+        
+        st.divider()
+        
+        st.subheader("💬 Chat Sessions")
+        
+        # New session button
+        if st.button("➕ New Chat", use_container_width=True):
+            new_session = create_session(st.session_state.user_id)
+            if new_session:
+                st.session_state.sessions.insert(0, new_session)
+                st.session_state.current_session_id = str(new_session["session_id"])
+                st.session_state.messages = []
+                st.rerun()
+        
+        # Display sessions
+        if st.session_state.sessions:
+            for session in st.session_state.sessions:
+                session_id_str = str(session["session_id"])
+                is_current = session_id_str == st.session_state.current_session_id
+                
+                with st.container():
+                    cols = st.columns([4, 1])
+                    with cols[0]:
+                        if st.button(
+                            f"{'📌 ' if is_current else ''}{session['title']}",
+                            key=f"select_{session_id_str}",
+                            use_container_width=True,
+                            help=f"Created: {session['created_at'][:19]}"
+                        ):
+                            st.session_state.current_session_id = session_id_str
+                            # Load messages for this session
+                            messages_data = get_session_messages(session_id_str)
+                            if messages_data:
+                                st.session_state.messages = [
+                                    {"role": msg["role"], "content": msg["content"]}
+                                    for msg in messages_data
+                                ]
+                            else:
+                                st.session_state.messages = []
+                            st.rerun()
+                    with cols[1]:
+                        if st.button(
+                            "🗑️",
+                            key=f"delete_{session_id_str}",
+                            help="Delete session"
+                        ):
+                            if delete_session(session_id_str):
+                                st.session_state.sessions = [
+                                    s for s in st.session_state.sessions 
+                                    if str(s["session_id"]) != session_id_str
+                                ]
+                                if st.session_state.current_session_id == session_id_str:
+                                    st.session_state.current_session_id = None
+                                    st.session_state.messages = []
+                                st.rerun()
+        else:
+            st.info("No sessions yet. Create a new chat to get started!")
         
         st.divider()
         
@@ -169,14 +311,14 @@ def main():
     # Main chat interface
     st.header("💬 Chat with AgriBuddy")
     
+    # Check if a session is selected
+    if not st.session_state.current_session_id:
+        st.info("👈 Please select a session from the sidebar or create a new chat to get started!")
+        return
+    
     # Initialize chat history in session state
     if "messages" not in st.session_state:
         st.session_state.messages = []
-    
-    # Initialize user_id in session state
-    if "user_id" not in st.session_state:
-        st.session_state.user_id = str(uuid.uuid4())
-        # st.session_state.user_id = f"user_{os.getpid()}"
     
     # Display chat history
     for message in st.session_state.messages:
@@ -220,7 +362,11 @@ def main():
             
             # Send query to backend and stream response
             with st.spinner("🌱 AgriBuddy is thinking..."):
-                response = send_query_to_backend(last_message["content"], st.session_state.user_id)
+                response = send_query_to_backend(
+                    last_message["content"], 
+                    st.session_state.user_id,
+                    st.session_state.current_session_id
+                )
                 
                 if response:
                     # Stream the response
@@ -254,11 +400,19 @@ def main():
                     st.session_state.messages.append({"role": "assistant", "content": error_msg})
                     st.rerun()
     
-    # Clear chat button
+    # Clear chat button (clears current session messages only)
     add_vertical_space(2)
-    if st.button("🗑️ Clear Chat History", use_container_width=True):
-        st.session_state.messages = []
-        st.rerun()
+    col1, col2 = st.columns([1, 1])
+    with col1:
+        if st.button("🗑️ Clear Current Chat", use_container_width=True):
+            st.session_state.messages = []
+            st.rerun()
+    with col2:
+        if st.button("🔄 Refresh Sessions", use_container_width=True):
+            sessions_data = list_sessions(st.session_state.user_id)
+            if sessions_data:
+                st.session_state.sessions = sessions_data["sessions"]
+                st.rerun()
 
 
 if __name__ == "__main__":
