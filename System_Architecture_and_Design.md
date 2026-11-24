@@ -140,14 +140,14 @@ Done -
 * Set up API endpoint to delete collection created during ingestion
 * * Set up ingestion layer - parser, chunking and indexing chunks in local vector DB - 1 - 1.5d (To do for pending docs)
 * Implement retrieval pipeline - with hybrid search
-
-Next steps -
-
+* Incorporate LLM based response generation module
 * Incorporate capability to receive user input and invoke retriever. 
 * Expose API to receive user input
-* Incorporate LLM based response generation module
 * Set up Interface json - input for BE, conversational bot, retriever. 
 * Set up pydantic models. 
+* Launch the app with basic workflow - UI takes user query, FE invokes backend API, rewrites, performs retrieval and generates response
+
+Next steps -
 * Set up UI with 2 buttons - set up (to ingest documents & set up vector and BM25 index), reset to delete the indices from weaviate DB 
 * Set up tracing at the end. 
 * Set up API for retrieval (for testing purpose)
