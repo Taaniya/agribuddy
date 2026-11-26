@@ -28,6 +28,21 @@ streamlit run frontend/app.py
 
 The frontend will be available at http://localhost:8501
 
+4. Start redis server in local
+```aiignore
+brew services start redis
+```
+
+5. Start celery from project root in local through CLI
+```
+celery -A src.ingestion.tasks.celery_app worker --loglevel=info
+```
+
+5. Start the file watcher from project root -
+```aiignore
+python -m src.ingestion.watcher
+```
+This is to detect filesystem changes and push tasks into a Redis queue processed by Celery
 
 # Project structure
 ```

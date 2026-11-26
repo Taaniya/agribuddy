@@ -1,6 +1,7 @@
 """Ingestion service for handling document ingestion operations."""
 
 import logging
+import traceback
 from typing import List, Dict, Any
 
 from llama_index.core.schema import BaseNode
@@ -75,7 +76,7 @@ class IngestionService:
             }
 
         except Exception as e:
-            logger.error(f"Ingestion failed: {str(e)}", exc_info=True)
+            logger.error(f"Ingestion failed: {str(e)} \n Error trace: {traceback.print_exc()}", exc_info=True)
             raise
 
     def _serialize_nodes(self, nodes: List[BaseNode]) -> List[Dict[str, Any]]:
@@ -131,7 +132,7 @@ class IngestionService:
                 "collection_name": self.config.weaviate_collection_name,
             }
         except Exception as e:
-            logger.error(f"Collection deletion failed: {str(e)}", exc_info=True)
+            logger.error(f"Collection deletion failed: {str(e)} \n Error trace: {traceback.print_exc()}", exc_info=True)
             raise
 
     def get_status(self) -> Dict[str, Any]:

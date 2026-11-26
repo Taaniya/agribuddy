@@ -147,6 +147,8 @@ Done -
 * Set up pydantic models. 
 * Launch the app with basic workflow - UI takes user query, FE invokes backend API, rewrites, performs retrieval and generates response
 * Added capability to persist previous chats in sessions and retrieve - 24th Nov
+* Switch to hybrid retrieval as default type
+* Re-architected the system to be event-driven for ingestion - Incorporated Redis for message broker and celery for task queue, watchdog to detect changes in documents and trigger ingestion for every change.
 
 Next steps -
 * Enable Google SSO / Oauth / Access control
@@ -158,7 +160,8 @@ Next steps -
 * Include citations in response on UI
 * Refine and check chunking
 * Ingest remaining docs in DB
-* Switch to hybrid retrieval as default type
+* Update architecture flow diagram and system design to show tools for event driven flow (redis, celery, watchdog etc.)
+
 
 
 ## Artifacts to maintain for documentation -

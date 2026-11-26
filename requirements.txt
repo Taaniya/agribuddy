@@ -2,6 +2,7 @@
 python-dotenv==1.2.1
 pydantic==2.13.5
 pydantic-settings>=2.2.0
+httpx2==2.16.2
 
 # Database
 sqlalchemy==2.0.55
@@ -38,5 +39,12 @@ pytest==8.4.2
 pytest-asyncio==1.2.0
 
 
+# Event-driven architecture
+# Local Message broker
+redis==8.2.0
 
+# Event watcher
+watchdog==7.1.1
 
+# Task queue
+celery[redis]==5.7.0

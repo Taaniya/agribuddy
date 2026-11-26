@@ -1,6 +1,7 @@
 """Ingestion API router."""
 
 import logging
+import traceback
 from typing import Dict, Any
 
 from fastapi import APIRouter, HTTPException, Depends, Request
@@ -49,7 +50,7 @@ async def ingest_documents(
         result: Dict[str, Any] = await service.ingest_documents()
         return IngestionResponse(**result)
     except Exception as e:
-        logger.error(f"Ingestion failed: {str(e)}", exc_info=True)
+        logger.error(f"Ingestion failed: {str(e)} \n Error trace: {traceback.print_exc()}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Ingestion failed: {str(e)}")
 
 
@@ -66,7 +67,7 @@ async def get_ingestion_status(
     try:
         return service.get_status()
     except Exception as e:
-        logger.error(f"Failed to get status: {str(e)}", exc_info=True)
+        logger.error(f"Failed to get status: {str(e)} \n Error trace: {traceback.print_exc()}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to get status: {str(e)}")
 
 
@@ -87,5 +88,5 @@ async def delete_collection(
         result: Dict[str, Any] = await service.delete_collection()
         return DeleteCollectionResponse(**result)
     except Exception as e:
-        logger.error(f"Collection deletion failed: {str(e)}", exc_info=True)
+        logger.error(f"Collection deletion failed: {str(e)}\n Error trace: {traceback.print_exc()}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Collection deletion failed: {str(e)}")

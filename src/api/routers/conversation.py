@@ -1,7 +1,7 @@
 """Conversation API router."""
 
 import logging
-
+import traceback
 from uuid import UUID
 from src.config import settings
 from fastapi import Request, APIRouter, HTTPException, Depends
@@ -47,7 +47,7 @@ async def create_session(
         session = service.create_session(user_id=request.user_id, title=request.title)
         return session
     except Exception as e:
-        logger.error(f"Failed to create session: {str(e)}", exc_info=True)
+        logger.error(f"Failed to create session: {str(e)}\n Error trace: {traceback.print_exc()}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to create session: {str(e)}")
 
 
@@ -70,7 +70,7 @@ async def list_sessions(
         sessions = service.list_sessions(user_id=user_id)
         return SessionListResponse(sessions=sessions)
     except Exception as e:
-        logger.error(f"Failed to list sessions: {str(e)}", exc_info=True)
+        logger.error(f"Failed to list sessions: {str(e)}\n Error trace: {traceback.print_exc()}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to list sessions: {str(e)}")
 
 
@@ -93,7 +93,7 @@ async def get_session_messages(
         messages = service.get_session_messages(session_id=session_id)
         return messages
     except Exception as e:
-        logger.error(f"Failed to get session messages: {str(e)}", exc_info=True)
+        logger.error(f"Failed to get session messages: {str(e)}\n Error trace: {traceback.print_exc()}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to get session messages: {str(e)}")
 
 
@@ -112,7 +112,7 @@ async def delete_session(
     try:
         service.delete_session(session_id=session_id)
     except Exception as e:
-        logger.error(f"Failed to delete session: {str(e)}", exc_info=True)
+        logger.error(f"Failed to delete session: {str(e)}\n Error trace: {traceback.print_exc()}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to delete session: {str(e)}")
 
 
@@ -210,7 +210,7 @@ async def chat_stream(
             ):
                 yield token
         except Exception as e:
-            logger.error(f"Streaming conversation failed: {str(e)}", exc_info=True)
+            logger.error(f"Streaming conversation failed: {str(e)}\n Error trace: {traceback.print_exc()}", exc_info=True)
             yield f"\n[Error: {str(e)}]"
     
     return StreamingResponse(

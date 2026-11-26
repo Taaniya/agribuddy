@@ -1,6 +1,7 @@
 """Retrieval API router."""
 
 import logging
+import traceback
 from typing import List, Optional, Literal
 
 from fastapi import APIRouter, HTTPException, Depends, Request
@@ -83,5 +84,5 @@ async def retrieve_documents(
             count=len(retrieved_nodes),
         )
     except Exception as e:
-        logger.error(f"Retrieval failed: {str(e)}", exc_info=True)
+        logger.error(f"Retrieval failed: {str(e)}\n Error trace: {traceback.print_exc()}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Retrieval failed: {str(e)}")

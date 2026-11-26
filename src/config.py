@@ -40,5 +40,10 @@ class Settings(BaseSettings):
     # Retrieval Settings
     default_retriever_type: str = Field(default="hybrid")
 
+    # Redis Settings (Celery broker/backend)
+    redis_host: str = Field(default="localhost")
+    redis_port: int = Field(default=6379)
+    redis_db: int = Field(default=0)
+
 
 settings = Settings()

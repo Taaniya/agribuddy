@@ -166,3 +166,25 @@ docker compose -f compose.yml up -d
 ```
 Reference -
 * https://docs.weaviate.io/weaviate/quickstart/local
+
+## Set up Redis
+Install using Homebrew on Mac
+
+```
+brew install redis
+```
+
+Start the server: Run Redis in the background so it automatically starts when you log in.
+```aiignore
+brew services start redis
+```
+
+Verify the connection: Test that the server is running on the default port (6379) by pinging it via the CLI:
+```
+redis-cli ping
+```
+To stop the background service:
+```
+brew services stop redis
+```
+
