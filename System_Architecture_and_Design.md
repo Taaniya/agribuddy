@@ -146,6 +146,7 @@ Done -
 * Set up Interface json - input for BE, conversational bot, retriever. 
 * Set up pydantic models. 
 * Launch the app with basic workflow - UI takes user query, FE invokes backend API, rewrites, performs retrieval and generates response
+* Added capability to persist previous chats in sessions and retrieve - 24th Nov
 
 Next steps -
 * Enable Google SSO / Oauth / Access control

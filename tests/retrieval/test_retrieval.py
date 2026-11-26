@@ -33,7 +33,8 @@ async def test_retrieval_service():
     print(f"\n✅ Retrieval complete. {len(results)} documents retrieved for query: '{query}'. \n ")
     for node in results:
         print(f"score: {node.score}, Text: {node.text} \n----------")
-
+    if weaviate_provider:
+        await weaviate_provider.aclose()
 
 if __name__ == "__main__":
     asyncio.run(test_retrieval_service())

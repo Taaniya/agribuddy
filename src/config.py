@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     chunking_tokenizer_model: str = Field(default="Qwen/Qwen2.5-0.5B")
 
     # Retrieval Settings
-    default_retriever_type: str = Field(default="vector")
+    default_retriever_type: str = Field(default="hybrid")
 
 
 settings = Settings()
