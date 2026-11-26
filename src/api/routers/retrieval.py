@@ -3,7 +3,7 @@
 import logging
 from typing import List, Optional, Literal
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Request
 from pydantic import BaseModel
 
 from src.retrieval.service import RetrievalService
@@ -35,10 +35,9 @@ class RetrievalResponse(BaseModel):
 
 
 # Dependency to get the retrieval service
-def get_retrieval_service() -> RetrievalService:
+def get_retrieval_service(request: Request) -> RetrievalService:
     """Dependency injection for RetrievalService."""
-    from main import retrieval_service
-    return retrieval_service
+    return request.app.state.retrieval_service
 
 
 @router.post("", response_model=RetrievalResponse)

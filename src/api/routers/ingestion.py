@@ -3,7 +3,7 @@
 import logging
 from typing import Dict, Any
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Request
 from pydantic import BaseModel
 
 from src.services.ingestion.service import IngestionService
@@ -27,10 +27,9 @@ class DeleteCollectionResponse(BaseModel):
 
 
 # Dependency to get the ingestion service
-def get_ingestion_service() -> IngestionService:
+def get_ingestion_service(request: Request) -> IngestionService:
     """Dependency injection for IngestionService."""
-    from main import ingestion_service
-    return ingestion_service
+    return request.app.state.ingestion_service
 
 
 @router.post("", response_model=IngestionResponse)

@@ -6,13 +6,19 @@ from pathlib import Path
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Anchors to 'AgriBuddy/'
+PROJECT_ROOT = Path(__file__).resolve().parent
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     # Data Paths
-    input_dir: Path = Field(default=Path("./data/handbooks"))
-    cache_dir: Path = Field(default=Path("./.cache/ingestion_pipeline"))
+    input_dir: Path = Field(
+        default=PROJECT_ROOT.parent / "data" / "handbooks",
+        description="Directory containing raw documents for ingestion.",
+    )
+    cache_dir: Path = Field(default=PROJECT_ROOT.parent / ".cache" / "ingestion_pipeline")
 
     # Ollama Qwen-3 Embedding Settings
     ollama_base_url: str = Field(default="http://localhost:11434")
