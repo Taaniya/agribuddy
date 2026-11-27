@@ -9,7 +9,7 @@ import multiprocessing
 from src.config import Settings
 from src.ingestion.vector_store.weaviate_client import DockerWeaviateProvider
 from src.retrieval.service import RetrievalService
-from services.conversation import ConversationService
+from src.services.conversation import ConversationService
 from src.generation.prompt_templates.chat_template import ChatMessage
 
 

@@ -1,6 +1,7 @@
 import pytest
 import asyncio
 import multiprocessing
+import warnings
 
 from src.config import Settings
 from src.ingestion.components.reader import AgriDoclingReader
@@ -11,6 +12,10 @@ from src.ingestion.pipeline import IngestionOrchestrator
 # Fix for Python 3.14 multiprocessing resource tracker issue
 multiprocessing.set_start_method('fork', force=True)
 
+# Suppress ResourceWarning for unclosed transports from third-party HTTP clients
+# (OllamaEmbedding, Weaviate) that don't always clean up connections properly
+warnings.filterwarnings("ignore", category=ResourceWarning, message="unclosed transport")
+
 
 @pytest.mark.asyncio
 async def test_ingestion_pipeline():
@@ -18,20 +23,18 @@ async def test_ingestion_pipeline():
 
     settings = Settings()
     doc_reader = AgriDoclingReader()
-    weaviate_provider = await DockerWeaviateProvider.create_async(config=settings)
 
-    orchestrator = IngestionOrchestrator(
-        config=settings,
-        reader=doc_reader,
-        store_provider=weaviate_provider,
-    )
+    async with await DockerWeaviateProvider.create_async(config=settings) as weaviate_provider:
+        orchestrator = IngestionOrchestrator(
+            config=settings,
+            reader=doc_reader,
+            store_provider=weaviate_provider,
+        )
 
-    nodes = await orchestrator.run(force_refresh=True)
+        nodes = await orchestrator.run(force_refresh=True)
 
-    assert isinstance(nodes, list), "Pipeline should return a list of nodes"
-    print(f"\n✅ Ingestion complete. {len(nodes)} nodes upserted into Weaviate.")
-    
-    await weaviate_provider.aclose()
+        assert isinstance(nodes, list), "Pipeline should return a list of nodes"
+        print(f"\n✅ Ingestion complete. {len(nodes)} nodes upserted into Weaviate.")
 
 
 if __name__ == "__main__":

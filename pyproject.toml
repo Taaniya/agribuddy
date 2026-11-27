@@ -5,12 +5,41 @@ description = "Add your description here"
 authors = [
     { name = "Taaniya", email = "taaniyarora@gmail.com" }
 ]
-requires-python = ">=3.9"
-dependencies = []
+requires-python = ">=3.14"
+dependencies = [
+    "alembic==1.16.5",
+    "celery[redis]>=5.7.0",
+    "docling>=2.154.0",
+    "fastapi==0.115.11",
+    "httpx2>=2.16.2",
+    "llama-index==0.14.16",
+    "llama-index-core>=0.14.26",
+    "llama-index-embeddings-ollama>=0.5.0",
+    "llama-index-node-parser-docling>=0.5.0",
+    "llama-index-readers-docling>=0.3.0",
+    "llama-index-vector-stores-weaviate>=1.2.0",
+    "ollama==0.6.3",
+    "openai==2.48.0",
+    "psycopg2-binary==2.9.12",
+    "pydantic==2.13.5",
+    "pydantic-settings>=2.2.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "python-dotenv==1.2.1",
+    "redis>=8.2.0",
+    "requests>=2.34.2",
+    "sqlalchemy==2.0.55",
+    "streamlit==1.67.0",
+    "streamlit-extras>=1.6.0",
+    "tenacity>=9.0.0",
+    "transformers==4.57.6",
+    "uvicorn==0.34.0",
+    "watchdog==7.1.1",
+    "weaviate-client>=4.25.0",
+]
 
 [project.scripts]
 agribuddy = "agribuddy:main"
 
-[build-system]
-requires = ["uv_build>=0.13.1,<0.14.0"]
-build-backend = "uv_build"
+[tool.uv]
+package = false

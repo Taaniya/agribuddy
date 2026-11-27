@@ -10,10 +10,10 @@ alembic==1.16.5
 psycopg2-binary==2.9.12
 
 # ingestion
-docling==2.69.1
+docling==2.154.0
 llama-index==0.14.16
-weaviate-client==4.24.1
-llama-index-core==0.14.16
+weaviate-client==4.25.0
+llama-index-core==0.14.26
 llama-index-readers-docling>=0.3.0
 llama-index-node-parser-docling>=0.5.0
 llama-index-vector-stores-weaviate>=1.2.0
@@ -30,13 +30,13 @@ fastapi==0.115.11
 uvicorn==0.34.0
 
 # Frontend
-streamlit==1.41.0
-streamlit-extras==0.4.0
-requests==2.32.3
+streamlit==1.67.0
+streamlit-extras==1.6.0
+requests==2.34.2
 
 # Testing
-pytest==8.4.2
-pytest-asyncio==1.2.0
+pytest==9.2.0
+pytest-asyncio==1.5.0
 
 
 # Event-driven architecture
