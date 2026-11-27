@@ -24,21 +24,6 @@ Docling uses modern, end-to-end deep learning visual layout models (TableFormer 
 * **The Downside:** Running Unstructured's high-resolution AI parsing locally has a massive dependency footprint and demands significant CPU/GPU compute compared to Docling's streamlined architecture.
 
 
-### 1. Superior Extraction of Policy & Guideline Layouts
-
-Agricultural guidelines are packed with regulatory dense lists, technical parameters, and structured requirements. Qwen 3 models consistently score higher on benchmarks for structured data extraction, logical reasoning, and programmatic text parsing than equivalent Llama 3 versions. It is significantly better at referencing specific clauses from the document segments passed to it by LlamaIndex.
-
-### 2. Native Multi-Step "Thinking" Mode
-
-If you use the Qwen 3 Thinking variants via Ollama, the model possesses a toggleable reasoning layer. When a farmer asks a complex question (e.g., matching a crop disease symptom to a specific policy rule), the model "thinks" step-by-step through the retrieved document text before spitting out an answer, greatly reducing hallucinations.
-
-### 3. True Multilingual Terminology Support
-
-
-Weaviate for Hybrid Search
-
-
-Farming and agricultural policies frequently feature localized terms, crop names, or technical compound words. While Llama 3 is heavily trained on English-centric corpora, Qwen 3 natively supports over **30+** languages and localized technical frameworks, making it much more robust if your data references unique regional farming terms.
 
 ## LLM choice for generation
 * Chose Qwen 3 (7B quantized variant) over LLama 3.2
@@ -51,6 +36,18 @@ Farming and agricultural policies frequently feature localized terms, crop names
 | Structured PDF Data	                                                                                                                | Moderate parsing comprehension                                                                                 | 	Excellent table and chart extraction	                                             | Qwen 3 (Better for guidelines/policies)    |
 | License Flexibility	| Meta Community License	| Apache 2.0 (Completely unrestricted)	| Qwen 3 (Zero commercial headaches)         |
 |  Ecosystem & Tooling	| Massive community footprint	| Fully native first-class Ollama support	| Tie (Both drop seamlessly into LlamaIndex) |
+
+### 1. Superior Extraction of Policy & Guideline Layouts
+
+Agricultural guidelines are packed with regulatory dense lists, technical parameters, and structured requirements. Qwen 3 models consistently score higher on benchmarks for structured data extraction, logical reasoning, and programmatic text parsing than equivalent Llama 3 versions. It is significantly better at referencing specific clauses from the document segments passed to it by LlamaIndex.
+
+### 2. Native Multi-Step "Thinking" Mode
+
+If you use the Qwen 3 Thinking variants via Ollama, the model possesses a toggleable reasoning layer. When a farmer asks a complex question (e.g., matching a crop disease symptom to a specific policy rule), the model "thinks" step-by-step through the retrieved document text before spitting out an answer, greatly reducing hallucinations.
+
+### 3. True Multilingual Terminology Support
+
+Farming and agricultural policies frequently feature localized terms, crop names, or technical compound words. While Llama 3 is heavily trained on English-centric corpora, Qwen 3 natively supports over **30+** languages and localized technical frameworks, making it much more robust if your data references unique regional farming terms.
 
 
 ## Framework choice for local inference and LLM serving:
@@ -81,3 +78,4 @@ Farming and agricultural policies frequently feature localized terms, crop names
   * You have access to server-class GPUs and need maximum hardware utilization, low latency, and high throughput. 
   * Tip: Many developers prototype their app locally using Ollama and seamlessly switch the base URL/client to vLLM when deploying to production, as both support OpenAI-compatible APIs.
   
+## Weaviate for Hybrid Search
