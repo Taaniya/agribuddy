@@ -26,7 +26,8 @@ async def test_retrieval_service():
         config=settings
     )
 
-    query = "natural farming techniques for soil health"
+    # query = "natural farming techniques for soil health"
+    query = "How do I prepare Jeevamrit"
     results = await retrieval_service.aretrieve(query)
 
     assert isinstance(results, list), "Retrieval should return a list of nodes"
@@ -38,3 +39,4 @@ async def test_retrieval_service():
 
 if __name__ == "__main__":
     asyncio.run(test_retrieval_service())
+

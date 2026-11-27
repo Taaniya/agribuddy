@@ -3,34 +3,137 @@ import time
 from pathlib import Path
 from typing import List
 
-from llama_index.core import SimpleDirectoryReader
-from llama_index.core.schema import Document
+from llama_index.core import Document
 from llama_index.readers.docling import DoclingReader
+from docling.datamodel.base_models import InputFormat
+from docling.document_converter import DocumentConverter, PdfFormatOption
+from docling.datamodel.pipeline_options import EasyOcrOptions, PdfPipelineOptions, RapidOcrOptions
+from docling.document_converter import DocumentConverter, PdfFormatOption
+from docling_core.types.doc import DoclingDocument, SectionHeaderItem, TextItem
+from llama_index.core import SimpleDirectoryReader
+
 
 from src.ingestion.base.reader import BaseDocumentReader
 
 logger = logging.getLogger(__name__)
 
+
+def get_document_converter(ocr_type: str = "easy_ocr") -> DocumentConverter:
+    """Create a DocumentConverter with specified OCR configuration."""
+    if ocr_type == "rapid_ocr":
+        pipeline_options = PdfPipelineOptions(
+            ocr_options=RapidOcrOptions(),
+            generate_page_images=True,
+        )
+    else:  # default to easy_ocr
+        pipeline_options = PdfPipelineOptions(
+            ocr_options=EasyOcrOptions(),
+            generate_page_images=True,
+        )
+    
+    return DocumentConverter(
+        format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options)}
+    )
+
+
+def repair_docling_hierarchy(doc: DoclingDocument) -> DoclingDocument:
+  items = list(doc.iterate_items())
+  prev_was_header = False
+  current_header_depth = 1
+
+  for i, (item, _level) in enumerate(items):
+    # 1. Fix flat consecutive headers (e.g. L1 -> L1 -> L1 with no text in between)
+    if isinstance(item, SectionHeaderItem):
+      if prev_was_header:
+        current_header_depth += 1
+      else:
+        current_header_depth = getattr(item, "level", 1)
+
+      item.level = current_header_depth
+      prev_was_header = True
+
+    # 2. If a short [text] line is immediately followed by a [section_header],
+    # merge it into that header so it doesn't become a 3-token orphan chunk
+    elif isinstance(item, TextItem) and len(item.text.split()) <= 5:
+      if i + 1 < len(items) and isinstance(items[i + 1][0], SectionHeaderItem):
+        next_header = items[i + 1][0]
+        next_header.text = f"{item.text.strip()} {next_header.text.strip()}"
+        item.text = ""  # Clear orphan text so HybridChunker skips it
+      else:
+        prev_was_header = False
+    else:
+      # Ignore empty [picture] items when tracking consecutive headers
+      if getattr(item, "text", "").strip():
+        prev_was_header = False
+
+  return doc
+
+
+
 class AgriDoclingReader(BaseDocumentReader):
     """Extracts structured JSON representations of documents via docling."""
 
-    def __init__(self) -> None:
+    def __init__(self, ocr_type: str = "easy_ocr") -> None:
         self._reader = DoclingReader(export_type=DoclingReader.ExportType.JSON)
-
+        self.converter = get_document_converter(ocr_type)
 
     def load_documents(self, input_path: Path) -> List[Document]:
         if not input_path.exists():
             raise FileNotFoundError(f"Input directory not found: {input_path}")
 
         logger.info("Scanning directory %s for PDF documents...", input_path)
-        directory_reader = SimpleDirectoryReader(
-            input_dir=str(input_path),
-            required_exts=[".pdf"],
-            file_extractor={".pdf": self._reader},
-            recursive=True,
-            filename_as_id=True,
-        )
+        
+        # Get all PDF files recursively
+        pdf_files = sorted(input_path.rglob("*.pdf"))
+        
+        if not pdf_files:
+            logger.warning(f"No PDF files found in {input_path}")
+            return []
+        
+        documents = []
         start = time.time()
-        documents = directory_reader.load_data(show_progress=True)
-        logger.info(f"Successfully parsed {len(documents)} document(s) via Docling. in {time.time() - start} seconds." )
+        
+        for pdf_path in pdf_files:
+            logger.info(f"Processing {pdf_path}...")
+            conv_res = self.converter.convert(pdf_path)
+            repaired_doc = repair_docling_hierarchy(conv_res.document)
+            
+            # Serialize as JSON so DoclingNodeParser preserves the repaired tree
+            document = Document(
+                text=repaired_doc.model_dump_json(),
+                metadata={"file_path": str(pdf_path)},
+            )
+            documents.append(document)
+        
+        logger.info(f"Successfully parsed {len(documents)} document(s) via Docling in {time.time() - start} seconds.")
         return documents
+
+
+    # async def lazy_load_data(self, file_path, extra_info=None):
+    #     # Handle single path or list of paths
+    #     paths = file_path if isinstance(file_path, list) else [file_path]
+    #     for path in paths:
+    #         conv_res = self.converter.convert(path)
+    #         repaired_doc = repair_docling_hierarchy(conv_res.document)
+    #
+    #         # Serialize as JSON so DoclingNodeParser preserves the repaired tree
+    #         yield Document(
+    #             text=repaired_doc.model_dump_json(),
+    #             metadata=extra_info or {"file_path": str(path)},
+    #         )
+
+
+# class RepairingDoclingReader(DoclingReader):
+#
+#   def lazy_load_data(self, file_path, extra_info=None):
+#     # Handle single path or list of paths
+#     paths = file_path if isinstance(file_path, list) else [file_path]
+#     for path in paths:
+#       conv_res = self.converter.convert(path)
+#       repaired_doc = repair_docling_hierarchy(conv_res.document)
+#
+#       # Serialize as JSON so DoclingNodeParser preserves the repaired tree
+#       yield Document(
+#           text=repaired_doc.model_dump_json(),
+#           metadata=extra_info or {"file_path": str(path)},
+#       )

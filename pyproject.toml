@@ -9,9 +9,10 @@ requires-python = ">=3.14"
 dependencies = [
     "alembic==1.16.5",
     "celery[redis]>=5.7.0",
-    "docling>=2.154.0",
+    "docling[easyocr,rapidocr]>=2.154.0",
     "fastapi==0.115.11",
     "httpx2>=2.16.2",
+    "ipykernel>=7.4.0",
     "llama-index==0.14.16",
     "llama-index-core>=0.14.26",
     "llama-index-embeddings-ollama>=0.5.0",

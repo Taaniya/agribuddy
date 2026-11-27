@@ -3,7 +3,19 @@ import logging
 from typing import Any, Dict, List
 
 from docling.chunking import HybridChunker
+
+
+from docling_core.transforms.serializer.base import (
+    BaseDocSerializer,
+    SerializationResult
+)
+from docling_core.types import DoclingDocument
+from docling_core.types.doc import DocItemLabel, PictureItem
+from docling_core.transforms.serializer.common import create_ser_result
 from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTokenizer
+from docling_core.transforms.serializer.markdown import MarkdownParams, MarkdownPictureSerializer
+from docling_core.transforms.chunker.hierarchical_chunker import ChunkingDocSerializer, ChunkingSerializerProvider
+
 from llama_index.core.schema import BaseNode
 from llama_index.node_parser.docling import DoclingNodeParser
 from transformers import AutoTokenizer
@@ -14,11 +26,51 @@ from src.config import settings
 
 logger = logging.getLogger(__name__)
 
+
+class PictureWithOCRTextSerializer(MarkdownPictureSerializer):
+    def serialize(
+        self,
+        *,
+        item: PictureItem,
+        doc_serializer: BaseDocSerializer,
+        doc: DoclingDocument,
+        **kwargs: Any,
+    ) -> SerializationResult:
+        # Pull the nested OCR text items that appear in the JSON export
+        ocr_lines = []
+        for child_ref in item.children:
+            child = child_ref.resolve(doc)
+            if hasattr(child, "text") and child.text.strip():
+                ocr_lines.append(child.text.strip())
+        text = "\n".join(ocr_lines)
+        return create_ser_result(text=text, span_source=item)
+
+
+# 2. Configure serializer to traverse inside PictureItems
+class OCRPictureSerializerProvider(ChunkingSerializerProvider):
+    def get_serializer(self, doc: DoclingDocument) -> BaseDocSerializer:
+        return ChunkingDocSerializer(
+            doc=doc,
+            picture_serializer=PictureWithOCRTextSerializer(),
+            params=MarkdownParams(
+                # traverse_pictures=True,     # Extracts OCR text nested inside pictures. Disable this when overriding the picture serializer with a custom one.
+                include_annotations=True    # Also includes VLM (Vision Language Model) descriptions if enabled
+            )
+        )
+
+
 def build_docling_node_parser(max_tokens: int = 512) -> DoclingNodeParser:
     """Factory for Layout-aware DoclingNodeParser using HybridChunker"""
+
+
+
     hf_tokenizer = AutoTokenizer.from_pretrained(settings.chunking_tokenizer_model)
     tokenizer = HuggingFaceTokenizer(tokenizer=hf_tokenizer, max_tokens=max_tokens)
-    chunker = HybridChunker(tokenizer=tokenizer, merge_peers=True)
+    chunker = HybridChunker(tokenizer=tokenizer,
+                            merge_peers=True,
+                            always_emit_headings=False,
+                            serializer_provider=OCRPictureSerializerProvider
+                            )
     return DoclingNodeParser(chunker=chunker)
 
 
@@ -48,7 +100,10 @@ class AgriMetadataSanitizer(BaseNodeTransformer):
             # Serialize headings list into a searchable string for BM25 hybrid boost
             headings = node.metadata.get("headings", [])
             if headings and isinstance(headings, list):
-                metadata_dict[WeaviateProperty.SECTION_HIERARCHY] = " > ".join(str(h) for h in headings)
+                headings_str = " > ".join(str(h) for h in headings)
+                metadata_dict[WeaviateProperty.SECTION_HIERARCHY] = headings_str
+                # Prepend headings to node content for embeddings and contextualized content
+                node.text = f"Section: {headings_str}\n\n{node.text}"
 
             # Convert binary_hash or complex origin dicts safely
             origin = node.metadata.get("origin", {})

@@ -11,6 +11,7 @@ psycopg2-binary==2.9.12
 
 # ingestion
 docling==2.154.0
+docling[rapidocr]>=2.154.0
 llama-index==0.14.16
 weaviate-client==4.25.0
 llama-index-core==0.14.26
