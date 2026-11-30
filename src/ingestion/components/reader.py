@@ -7,10 +7,9 @@ from llama_index.core import Document
 from llama_index.readers.docling import DoclingReader
 from docling.datamodel.base_models import InputFormat
 from docling.document_converter import DocumentConverter, PdfFormatOption
-from docling.datamodel.pipeline_options import EasyOcrOptions, PdfPipelineOptions, RapidOcrOptions
-from docling.document_converter import DocumentConverter, PdfFormatOption
 from docling_core.types.doc import DoclingDocument, SectionHeaderItem, TextItem
-from llama_index.core import SimpleDirectoryReader
+from docling.datamodel.pipeline_options import EasyOcrOptions, PdfPipelineOptions, RapidOcrOptions
+# from llama_index.core import SimpleDirectoryReader
 
 
 from src.ingestion.base.reader import BaseDocumentReader

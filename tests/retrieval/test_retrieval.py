@@ -20,7 +20,7 @@ async def test_retrieval_service():
     retrieval_service = RetrievalService(
         vector_store_provider=weaviate_provider,
         default_retriever_type="hybrid",
-        similarity_top_k=5,
+        similarity_top_k=10,
         hybrid_alpha=0.5,
         enable_query_processing=True,
         config=settings
@@ -32,8 +32,8 @@ async def test_retrieval_service():
 
     assert isinstance(results, list), "Retrieval should return a list of nodes"
     print(f"\n✅ Retrieval complete. {len(results)} documents retrieved for query: '{query}'. \n ")
-    for node in results:
-        print(f"score: {node.score}, Text: {node.text} \n----------")
+    for i, node in enumerate(results):
+        print(f"{i}) score: {node.score}, Text: {node.text} \n----------")
     if weaviate_provider:
         await weaviate_provider.aclose()
 

@@ -9,8 +9,6 @@ import uuid
 from datetime import datetime
 import requests
 import streamlit as st
-from streamlit_extras.colored_header import colored_header
-from streamlit_extras.add_vertical_space import add_vertical_space
 from dotenv import load_dotenv
 
 # Load environment variables
@@ -187,13 +185,10 @@ def main():
     """Main Streamlit application."""
     
     # Header
-    colored_header(
-        label="🌱 AgriBuddy",
-        description="AI-Powered Agricultural Knowledge Assistant",
-        color_name="green-70"
-    )
+    st.header("🌱 AgriBuddy", divider="green")
+    st.markdown("AI-Powered Agricultural Knowledge Assistant")
     
-    add_vertical_space(2)
+    st.space(2)
     
     # Initialize user_id in session state
     # TODO: Replace with Google OAuth/SSO login when implemented
@@ -326,7 +321,7 @@ def main():
         display_chat_message(message["role"], message["content"])
     
     # Chat input
-    add_vertical_space(1)
+    st.space(1)
     
     # Input form with clear_on_submit
     with st.form("query_form", clear_on_submit=True):
@@ -402,7 +397,7 @@ def main():
                     st.rerun()
     
     # Clear chat button (clears current session messages only)
-    add_vertical_space(2)
+    st.space(2)
     col1, col2 = st.columns([1, 1])
     with col1:
         if st.button("🗑️ Clear Current Chat", use_container_width=True):

@@ -65,11 +65,11 @@ def build_docling_node_parser(max_tokens: int = 512) -> DoclingNodeParser:
 
 
     hf_tokenizer = AutoTokenizer.from_pretrained(settings.chunking_tokenizer_model)
-    tokenizer = HuggingFaceTokenizer(tokenizer=hf_tokenizer, max_tokens=max_tokens)
+    tokenizer = HuggingFaceTokenizer(tokenizer=hf_tokenizer, max_tokens=max_tokens, use_fast=True)
     chunker = HybridChunker(tokenizer=tokenizer,
                             merge_peers=True,
                             always_emit_headings=False,
-                            serializer_provider=OCRPictureSerializerProvider
+                            serializer_provider=OCRPictureSerializerProvider()
                             )
     return DoclingNodeParser(chunker=chunker)
 

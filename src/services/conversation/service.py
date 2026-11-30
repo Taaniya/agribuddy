@@ -57,7 +57,7 @@ class ConversationService:
         """
 
         conversation_history = self.get_conversation_history(request.session_id)
-        top_k = 5
+        top_k = 10
         query = request.query
 
         # Persist user message to database
