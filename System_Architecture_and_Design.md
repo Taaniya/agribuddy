@@ -149,9 +149,10 @@ Done -
 * Added capability to persist previous chats in sessions and retrieve - 24th Nov
 * Switch to hybrid retrieval as default type
 * Re-architected the system to be event-driven for ingestion - Incorporated Redis for message broker and celery for task queue, watchdog to detect changes in documents and trigger ingestion for every change.
+* Refine and check chunking. Current chunks are very small and isolated with no context of topic header or page header
 
 Next steps -
-* Refine and check chunking. Current chunks are very small and isolated with no context of topic header or page header. 
+ 
 * Set up tracing to observe chunks retrieved & evaluate LLM generation output accordingly.
 * Enable Google SSO / Oauth / Access control
 * Set up UI with 2 buttons - set up (to ingest documents & set up vector and BM25 index), reset to delete the indices from weaviate DB  
