@@ -14,7 +14,10 @@ from src.generation.llm_client import OllamaLLMClientManager, LLMChatMessage
 from src.generation.prompt_templates.chat_template import QueryRewriteTemplate, ChatMessage as ChatTemplateMessage
 from src.generation.prompt_templates.qa_template import QATemplate, QAMessage as QATemplateMessage
 from src.utils.logging_config import setup_logging
+from src.utils.tracing import initialize_tracer
 
+
+tracer = initialize_tracer()
 setup_logging()
 logger = logging.getLogger("generation-service")
 
@@ -48,7 +51,7 @@ class ResponseGenerator:
             LLMChatMessage(role=msg.role, content=msg.content)
             for msg in messages
         ]
-    
+    @tracer.llm(name="query-rewriting")
     async def rewrite_query(
         self,
         query: str,
@@ -82,16 +85,19 @@ class ResponseGenerator:
             
             # Collect the complete response (not streaming for query rewriting)
             rewritten_query = ""
-            async for token in self.llm_client.generate_stream(llm_messages):
-                rewritten_query += token
-            
+            with tracer.start_as_current_span(f"query-rewriting", openinference_span_kind="llm") as span:
+                async for token in self.llm_client.generate_stream(llm_messages):
+                    rewritten_query += token
+            span.set_input({"messages": [item.model_dump() for item in llm_messages]})
+            span.set_output(rewritten_query)
             logger.info("Rewritten query: %s", rewritten_query[:100])
             return rewritten_query.strip()
                 
         except Exception as e:
             logger.error("Error in rewrite_query: %s", str(e), exc_info=True)
             raise
-    
+
+    @tracer.llm(name="response-generation")
     async def generate(
         self,
         query: str,

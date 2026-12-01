@@ -54,6 +54,7 @@ class OllamaLLMClientManager:
                 model=MODEL_NAME,
                 messages=formatted_messages,
                 stream=True
+                # stream_options={"include_usage": True}
             )
 
             async for chunk in response_stream:
