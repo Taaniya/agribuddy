@@ -1,38 +1,330 @@
 services:
-  weaviate:
-    command:
-    - --host
-    - 0.0.0.0
-    - --port
-    - '8080'
-    - --scheme
-    - http
-    image: cr.weaviate.io/semitechnologies/weaviate:1.40.3
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: agribuddy_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agribuddy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agribuddy_password}
+      POSTGRES_DB: ${POSTGRES_DB:-agribuddy}
     ports:
-    - 8080:8080
-    - 50051:50051
+      - "5432:5432"
     volumes:
-    - weaviate_data:/var/lib/weaviate
-    restart: on-failure:0
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agribuddy}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Redis for Celery
+  redis:
+    image: redis:7-alpine
+    container_name: agribuddy_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Weaviate Vector Database
+  weaviate:
+    image: cr.weaviate.io/semitechnologies/weaviate:1.40.3
+    container_name: agribuddy_weaviate
+    command:
+      - --host
+      - 0.0.0.0
+      - --port
+      - '8080'
+      - --scheme
+      - http
+    ports:
+      - "8080:8080"
+      - "50051:50051"
+    volumes:
+      - weaviate_data:/var/lib/weaviate
     environment:
       AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: 'true'
-      PERSISTENCE_DATA_PATH: '/var/lib/weaviate'  # This is the path where the collections will be saved and persisted
+      PERSISTENCE_DATA_PATH: '/var/lib/weaviate'
       ASYNC_INDEXING: 'true'
       QUERY_DEFAULTS_LIMIT: 25
-     # ENABLE_MODULES: 'text2vec-ollama,generative-ollama'
       CLUSTER_HOSTNAME: 'node1'
-#    depends_on:
-#      - ollama
-      # Tell Weaviate to look at your host machine instead of the docker network, since we already have an instance of Ollama running in local
-      OLLAMA_API_ENDPOINT: 'http://docker.internal'
+      # Uncomment if using Ollama in Docker
+      # OLLAMA_API_ENDPOINT: 'http://ollama:11434'
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/v1/.well-known/ready || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
 
+  # Backend API (FastAPI)
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agribuddy_backend
+    ports:
+      - "8000:8000"
+    environment:
+      # Database
+      DATABASE_URL: postgresql://${POSTGRES_USER:-agribuddy}:${POSTGRES_PASSWORD:-agribuddy_password}@postgres:5432/${POSTGRES_DB:-agribuddy}
+      POSTGRES_USER: ${POSTGRES_USER:-agribuddy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agribuddy_password}
+      POSTGRES_DB: ${POSTGRES_DB:-agribuddy}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
 
-#  ollama:
-#    image: ollama/ollama:0.12.9
-#    ports:
-#      - "11434:11434"
-#    volumes:
-#      - ollama_data:/root/.ollama
+      # Weaviate
+      WEAVIATE_HTTP_HOST: weaviate
+      WEAVIATE_HTTP_PORT: 8080
+      WEAVIATE_GRPC_PORT: 50051
+      WEAVIATE_COLLECTION_NAME: AgriculturalPractices
+
+      # Redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+
+      # Ollama (external or Docker)
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_LLM_MODEL: ${OLLAMA_LLM_MODEL:-qwen3:8b}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-qwen3-embedding:0.6b}
+      OLLAMA_TIMEOUT: 30
+      EMBED_BATCH_SIZE: 16
+
+      # Chunking
+      MAX_CHUNK_TOKENS: 512
+      DOMAIN_TAG: agriculture
+      CHUNKING_TOKENIZER_MODEL: Qwen/Qwen2.5-0.5B
+
+      # Paths
+      INPUT_DIR: /app/data/handbooks
+    volumes:
+      - ./data/handbooks:/app/data/handbooks:ro
+      - ./alembic:/app/alembic:ro
+      - ./alembic.ini:/app/alembic.ini:ro
+      - backend_cache:/app/.cache
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      weaviate:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Frontend (Streamlit)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: agribuddy_frontend
+    ports:
+      - "8501:8501"
+    environment:
+      BACKEND_URL: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Ollama LLM Service
+  ollama:
+    image: ollama/ollama:0.12.9
+    container_name: agribuddy_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_KEEP_ALIVE=24h
+      - OLLAMA_NUM_THREAD=4
+    restart: unless-stopped
+    # GPU support (uncomment if you have NVIDIA GPU with nvidia-docker)
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Celery Worker for async tasks
+  celery_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agribuddy_celery_worker
+    command: celery -A src.ingestion.tasks.celery_app worker --loglevel=info --concurrency=2
+    environment:
+      # Database
+      DATABASE_URL: postgresql://${POSTGRES_USER:-agribuddy}:${POSTGRES_PASSWORD:-agribuddy_password}@postgres:5432/${POSTGRES_DB:-agribuddy}
+      POSTGRES_USER: ${POSTGRES_USER:-agribuddy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agribuddy_password}
+      POSTGRES_DB: ${POSTGRES_DB:-agribuddy}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+
+      # Weaviate
+      WEAVIATE_HTTP_HOST: weaviate
+      WEAVIATE_HTTP_PORT: 8080
+      WEAVIATE_GRPC_PORT: 50051
+      WEAVIATE_COLLECTION_NAME: AgriculturalPractices
+
+      # Redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+
+      # Ollama
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_LLM_MODEL: ${OLLAMA_LLM_MODEL:-qwen3:8b}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-qwen3-embedding:0.6b}
+      OLLAMA_TIMEOUT: 30
+      EMBED_BATCH_SIZE: 16
+
+      # Chunking
+      MAX_CHUNK_TOKENS: 512
+      DOMAIN_TAG: agriculture
+      CHUNKING_TOKENIZER_MODEL: Qwen/Qwen2.5-0.5B
+
+      # Celery
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+
+      # Paths
+      INPUT_DIR: /app/data/handbooks
+    volumes:
+      - ./data/handbooks:/app/data/handbooks:ro
+      - ./alembic:/app/alembic:ro
+      - ./alembic.ini:/app/alembic.ini:ro
+      - backend_cache:/app/.cache
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      weaviate:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Celery Beat for scheduled tasks
+  celery_beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agribuddy_celery_beat
+    command: celery -A src.ingestion.tasks.celery_app beat --loglevel=info
+    environment:
+      # Database
+      DATABASE_URL: postgresql://${POSTGRES_USER:-agribuddy}:${POSTGRES_PASSWORD:-agribuddy_password}@postgres:5432/${POSTGRES_DB:-agribuddy}
+      POSTGRES_USER: ${POSTGRES_USER:-agribuddy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agribuddy_password}
+      POSTGRES_DB: ${POSTGRES_DB:-agribuddy}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+
+      # Redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+
+      # Celery
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Watchdog for file system monitoring
+  watchdog:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agribuddy_watchdog
+    command: python -m src.ingestion.watcher
+    environment:
+      # Database
+      DATABASE_URL: postgresql://${POSTGRES_USER:-agribuddy}:${POSTGRES_PASSWORD:-agribuddy_password}@postgres:5432/${POSTGRES_DB:-agribuddy}
+      POSTGRES_USER: ${POSTGRES_USER:-agribuddy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agribuddy_password}
+      POSTGRES_DB: ${POSTGRES_DB:-agribuddy}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+
+      # Weaviate
+      WEAVIATE_HTTP_HOST: weaviate
+      WEAVIATE_HTTP_PORT: 8080
+      WEAVIATE_GRPC_PORT: 50051
+      WEAVIATE_COLLECTION_NAME: AgriculturalPractices
+
+      # Redis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+
+      # Ollama
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_LLM_MODEL: ${OLLAMA_LLM_MODEL:-qwen3:8b}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-qwen3-embedding:0.6b}
+      OLLAMA_TIMEOUT: 30
+      EMBED_BATCH_SIZE: 16
+
+      # Chunking
+      MAX_CHUNK_TOKENS: 512
+      DOMAIN_TAG: agriculture
+      CHUNKING_TOKENIZER_MODEL: Qwen/Qwen2.5-0.5B
+
+      # Celery
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+
+      # Paths
+      INPUT_DIR: /app/data/handbooks
+    volumes:
+      - ./data/handbooks:/app/data/handbooks:ro
+      - ./alembic:/app/alembic:ro
+      - ./alembic.ini:/app/alembic.ini:ro
+      - backend_cache:/app/.cache
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      weaviate:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+      celery_worker:
+        condition: service_started
+    restart: unless-stopped
 
 volumes:
+  postgres_data:
+  redis_data:
   weaviate_data:
+  backend_cache:
+  ollama_data:

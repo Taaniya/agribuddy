@@ -1,63 +1,113 @@
-# Set up
+# AgriBuddy - AI-Powered Agricultural Knowledge Assistant
 
-Dependencies:
-- Python 3.11
-- pgadmin4
-- PostgreSQL
-- Docker
+## Prerequisites
 
+Before running the application, ensure you have set up the following dependencies:
 
-Refer [Project setup](docs/Set_up_instructions.md) for instructions to set up this project in local.
+- **Python 3.11+**
+- **PostgreSQL** (with pgAdmin4 for database management)
+- **Ollama** (for LLM and embedding services)
+- **Docker** (for Weaviate vector database)
+- **Redis** (for Celery task queue)
 
-Once the set up is done, follow below steps -
-1. Start Docker Desktop:
-   * Open Docker Desktop from your Applications folder
-   * Or run: open -a Docker
+Refer to [Project Setup Instructions](docs/Set_up_instructions.md) for detailed setup steps for each dependency.
 
-2. Launch the backend API:
+## Quick Start
 
-```aiignore
+Once all dependencies are set up, follow these steps to start the application:
+
+### 1. Start Weaviate (Vector Database)
+
+```bash
+docker compose -f compose.yml up -d
+```
+
+### 2. Start Ollama Server
+
+```bash
+ollama serve
+```
+
+### 3. Start Redis Server
+
+```bash
+brew services start redis
+```
+
+### 4. Launch the Backend API
+
+```bash
 uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-3. Launch the Streamlit frontend (in a new terminal):
+### 5. Launch the Streamlit Frontend (in a new terminal)
 
-```aiignore
+```bash
 streamlit run frontend/app.py
 ```
 
 The frontend will be available at http://localhost:8501
 
-4. Start redis server in local
-```aiignore
-brew services start redis
-```
+### 6. Start Celery Worker (in a new terminal)
 
-5. Start celery from project root in local through CLI
-```
+```bash
 celery -A src.ingestion.tasks.celery_app worker --loglevel=info
 ```
 
-5. Start the file watcher from project root -
-```aiignore
+### 7. Start the File Watchdog (in a new terminal)
+
+```bash
 python -m src.ingestion.watcher
 ```
-This is to detect filesystem changes and push tasks into a Redis queue processed by Celery
 
-# Project structure
+This monitors the `data/handbooks/` directory for file changes and pushes ingestion tasks to the Redis queue processed by Celery.
+
+## Docker Deployment (Alternative)
+
+For a fully containerized deployment, use Docker Compose:
+
+```bash
+# Copy environment file
+cp .env.docker .env
+
+# Start all services (includes postgres, redis, weaviate, ollama, backend, frontend, celery, watchdog)
+docker compose up -d
+
+# Pull Ollama models (first time only)
+docker compose exec ollama ollama pull qwen3:8b
+docker compose exec ollama ollama pull qwen3-embedding:0.6b
+```
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed Docker deployment instructions.
+
+## Project Structure
+
 ```
 AgriBuddy/
  |-alembic.ini     # Created by Alembic initialization
  |-alembic/        # Created by Alembic initialization
     |-env.py       # Configuration file for database migrations
     |-versions/    # Directory for migration scripts
- |-models.py       # Database schemas / ORM models
- |-database.py     # Database engine setup
- |-main.py
+ |-src/            # Source code
+    |-api/         # API routers
+    |-generation/  # LLM generation
+    |-ingestion/   # Document ingestion pipeline
+    |-retrieval/   # Retrieval services
+    |-services/    # Business logic services
+    |-utils/       # Utility functions
+    |-config.py    # Configuration
+    |-main.py      # FastAPI application entry point
+ |-frontend/       # Streamlit frontend
+    |-app.py       # Streamlit application
+ |-data/           # Data directory
+    |-handbooks/   # PDF documents for ingestion
+ |-tests/          # Test files
  |-requirements.txt
  |-pyproject.toml
+ |-compose.yml     # Docker Compose configuration
+ |-Dockerfile      # Backend Docker image
+ |-DEPLOYMENT.md   # Docker deployment guide
  |-README.md
-
 ```
 
 ## API Endpoints
