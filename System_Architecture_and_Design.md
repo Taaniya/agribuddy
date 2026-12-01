@@ -153,7 +153,7 @@ Done -
 
 Next steps -
  
-* Set up tracing to observe chunks retrieved & evaluate LLM generation output accordingly.
+* Set up tracing to observe chunks retrieved & evaluate LLM generation output accordingly - WIP
 * Enable Google SSO / Oauth / Access control
 * Set up UI with 2 buttons - set up (to ingest documents & set up vector and BM25 index), reset to delete the indices from weaviate DB  
 * Set up API for retrieval (for testing purpose)
