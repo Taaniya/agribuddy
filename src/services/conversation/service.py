@@ -6,12 +6,14 @@ from typing import List, Optional, AsyncGenerator
 
 from src.models.conversation import ChatRequest, SessionResponse, MessageResponse
 from src.generation.generator import ResponseGenerator
-from src.generation.prompt_templates.chat_template import ChatMessage
+from src.generation.prompt_templates.chat_template import ChatMessage, RewrittenQuery
 from src.models.database.db_models import MessageRole
 from src.retrieval.service import RetrievalService
 from src.utils.database import persist_chat_message, create_chat_session, list_user_sessions, get_session_messages, delete_chat_session
 from src.utils.logging_config import setup_logging
+from src.utils.tracing import initialize_tracer
 
+tracer = initialize_tracer()
 setup_logging()
 logger = logging.getLogger(__name__)
 
@@ -70,45 +72,60 @@ class ConversationService:
 
         try:
             logger.info(f"\n Processing query for user {request.user_id}: {query[:100]}")
-            
-            # Step 1: Rewrite query if enabled and conversation history is provided
-            if self._enable_query_rewrite and len(conversation_history):
-                rewritten_query = await self._generator.rewrite_query(
-                    query=query,
-                    conversation_history=conversation_history
+
+            with tracer.start_as_current_span(f"process-query", openinference_span_kind='chain') as span:
+
+                # Step 1: Rewrite query if enabled and conversation history is provided
+                if self._enable_query_rewrite and len(conversation_history):
+                    rewritten_query_obj: RewrittenQuery = await self._generator.rewrite_query(
+                        query=query,
+                        conversation_history=conversation_history
+                    )
+                    rewritten_query = rewritten_query_obj.rewritten_query
+                    logger.info(f"Rewritten query: {rewritten_query[:100]}")
+                    logger.info(f"Is follow-up: {rewritten_query_obj.is_follow_up}")
+                else:
+                    rewritten_query = query
+                    logger.info("Using original query (no rewriting)")
+
+                # Step 2: Retrieve relevant documents
+                retrieved_nodes = await self._retrieval_service.aretrieve(
+                    query=rewritten_query,
+                    retriever_type=retriever_type,  # type: ignore
+                    top_k=top_k,
+                    process_query=True,
                 )
-                logger.info(f"Rewritten query: {rewritten_query[:100]}")
-            else:
-                rewritten_query = query
-                logger.info("Using original query (no rewriting)")
-            
-            # Step 2: Retrieve relevant documents
-            retrieved_nodes = await self._retrieval_service.aretrieve(
-                query=rewritten_query,
-                retriever_type=retriever_type,  # type: ignore
-                top_k=top_k,
-                process_query=True,
-            )
-            
-            logger.info(f"Retrieved {len(retrieved_nodes)} documents")
-            
-            # Step 3: Generate response using retrieved context
-            source_metadata = [
-                {
-                    "node_id": node.node_id,
-                    "score": node.score if node.score is not None else 0.0,
-                    "metadata": node.metadata,
-                }
-                for node in retrieved_nodes
-            ]
-            
-            async for token in self._generator.generate(
-                query=rewritten_query,
-                context=retrieved_nodes,
-                source_metadata=source_metadata,
-            ):
-                yield token
-                
+
+                logger.info(f"Retrieved {len(retrieved_nodes)} documents")
+
+                # Step 3: Generate response using retrieved context
+                source_metadata = [
+                    {
+                        "node_id": node.node_id,
+                        "score": node.score if node.score is not None else 0.0,
+                        "metadata": node.metadata,
+                    }
+                    for node in retrieved_nodes
+                ]
+
+                full_response = ""
+                async for token in self._generator.generate(
+                    query=rewritten_query,
+                    context=retrieved_nodes,
+                    source_metadata=source_metadata,
+                ):
+                    full_response += token
+                    yield token
+
+                # Persist assistant response to database after streaming completes
+                if full_response:
+                    persist_chat_message(
+                        session_id=request.session_id,
+                        role=MessageRole.assistant,
+                        content=full_response,
+                        metadata_json={"chat_id": str(request.chat_id), "user_id": request.user_id}
+                    )
+
         except Exception as e:
             logger.error(f"Error in process_query: {str(e)}", exc_info=True)
             raise

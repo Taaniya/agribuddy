@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from llama_index.core.schema import NodeWithScore, TextNode
 
 from src.generation.generator import ResponseGenerator
-from src.generation.prompt_templates.chat_template import ChatMessage
+from src.generation.prompt_templates.chat_template import ChatMessage, RewrittenQuery
 from openai import APIConnectionError, APITimeoutError
 
 
@@ -61,9 +61,11 @@ class TestResponseGenerator:
 
         result = await generator.rewrite_query(query=query, conversation_history=None)
 
-        # Verify the query is rewritten (or returned as-is if LLM doesn't change it)
-        assert result is not None
-        assert len(result) > 0
+        # Verify the result is a RewrittenQuery object
+        assert isinstance(result, RewrittenQuery)
+        assert result.rewritten_query is not None
+        assert len(result.rewritten_query) > 0
+        assert isinstance(result.is_follow_up, bool)
 
     @pytest.mark.asyncio
     async def test_rewrite_query_with_history(self, generator):
@@ -76,9 +78,11 @@ class TestResponseGenerator:
 
         result = await generator.rewrite_query(query=query, conversation_history=conversation_history)
 
-        # Verify the query is rewritten with context from history
-        assert result is not None
-        assert len(result) > 0
+        # Verify the result is a RewrittenQuery object
+        assert isinstance(result, RewrittenQuery)
+        assert result.rewritten_query is not None
+        assert len(result.rewritten_query) > 0
+        assert isinstance(result.is_follow_up, bool)
         # The rewritten query should incorporate context from conversation history
         # (e.g., "How much Jeevamrut should I use?" instead of just "How much should I use?")
 
@@ -87,15 +91,16 @@ class TestResponseGenerator:
         """Test that rewritten query has whitespace stripped."""
         query = "Test query"
         
-        # Mock the LLM client's generate_stream method with extra whitespace
+        # Mock the LLM client's generate_stream method with JSON response
         async def mock_stream(messages):
-            yield "  Rewritten query with spaces  "
+            yield '{"is_follow_up": false, "rewritten_query": "  Rewritten query with spaces  "}'
         
         generator.llm_client.generate_stream = mock_stream
         
         result = await generator.rewrite_query(query=query, conversation_history=None)
         
-        assert result == "Rewritten query with spaces"
+        assert isinstance(result, RewrittenQuery)
+        assert result.rewritten_query == "Rewritten query with spaces"
 
     @pytest.mark.asyncio
     async def test_generate_with_string_contexts(self, generator):

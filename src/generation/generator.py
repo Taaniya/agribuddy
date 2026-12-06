@@ -5,21 +5,28 @@ This module provides the main generation service that integrates the LLM client
 with prompt templates to generate responses for user queries.
 """
 
+import json
+import json_repair
 import logging
 from typing import AsyncGenerator, List, Optional, Union
 
 from llama_index.core.schema import NodeWithScore
+from openinference.semconv.trace import SpanAttributes
 
 from src.generation.llm_client import OllamaLLMClientManager, LLMChatMessage
-from src.generation.prompt_templates.chat_template import QueryRewriteTemplate, ChatMessage as ChatTemplateMessage
+from src.generation.prompt_templates.chat_template import QueryRewriteTemplate, ChatMessage as ChatTemplateMessage, RewrittenQuery
 from src.generation.prompt_templates.qa_template import QATemplate, QAMessage as QATemplateMessage
 from src.utils.logging_config import setup_logging
 from src.utils.tracing import initialize_tracer
 
 
+
+
 tracer = initialize_tracer()
 setup_logging()
 logger = logging.getLogger("generation-service")
+
+
 
 
 class ResponseGenerator:
@@ -56,7 +63,7 @@ class ResponseGenerator:
         self,
         query: str,
         conversation_history: Optional[List[ChatTemplateMessage]] = None
-    ) -> str:
+    ) -> RewrittenQuery:
         """
         Rewrite the user query to be complete and standalone using conversation history.
         
@@ -69,7 +76,7 @@ class ResponseGenerator:
             conversation_history: Optional list of previous conversation messages
             
         Returns:
-            The rewritten query as a string
+            RewrittenQuery object containing is_follow_up flag and rewritten_query string
         """
         try:
             logger.info("Rewriting query: %s", query[:100])
@@ -84,14 +91,27 @@ class ResponseGenerator:
             llm_messages = self._convert_to_llm_messages(template_messages)
             
             # Collect the complete response (not streaming for query rewriting)
-            rewritten_query = ""
-            with tracer.start_as_current_span(f"query-rewriting", openinference_span_kind="llm") as span:
-                async for token in self.llm_client.generate_stream(llm_messages):
-                    rewritten_query += token
-            span.set_input({"messages": [item.model_dump() for item in llm_messages]})
-            span.set_output(rewritten_query)
-            logger.info("Rewritten query: %s", rewritten_query[:100])
-            return rewritten_query.strip()
+            llm_response = ""
+
+            # with tracer.start_as_current_span(f"query-rewriting", openinference_span_kind="llm") as span:
+            async for token in self.llm_client.generate_stream(llm_messages):
+                llm_response += token
+                # span.set_input({"messages": [item.model_dump() for item in llm_messages]})
+                # span.set_output(rewritten_query)
+                # span.set_attribute(SpanAttributes.LLM_MODEL_NAME, f"{self.llm_client}")
+            
+            # Parse JSON response and validate with Pydantic model
+            try:
+                # response_json = json.loads(llm_response.strip())
+                response_json = json_repair.loads(llm_response.strip())
+                rewritten_query = RewrittenQuery(**response_json)
+                logger.info("Rewritten query: %s", rewritten_query.rewritten_query[:100])
+                return rewritten_query
+            except (json.JSONDecodeError, ValueError) as e:
+                logger.error("Failed to parse LLM response as RewrittenQuery: %s", str(e))
+                logger.error("LLM response: %s", llm_response[:200])
+                # Fallback: return original query with is_follow_up=False
+                return RewrittenQuery(is_follow_up=False, rewritten_query=query.strip())
                 
         except Exception as e:
             logger.error("Error in rewrite_query: %s", str(e), exc_info=True)

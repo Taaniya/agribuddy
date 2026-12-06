@@ -97,7 +97,7 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
       OLLAMA_LLM_MODEL: ${OLLAMA_LLM_MODEL:-qwen3:8b}
       OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-qwen3-embedding:0.6b}
-      OLLAMA_TIMEOUT: 30
+      OLLAMA_TIMEOUT: 120
       EMBED_BATCH_SIZE: 16
 
       # Chunking
@@ -200,7 +200,7 @@ services:
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_LLM_MODEL: ${OLLAMA_LLM_MODEL:-qwen3:8b}
       OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-qwen3-embedding:0.6b}
-      OLLAMA_TIMEOUT: 30
+      OLLAMA_TIMEOUT: 120
       EMBED_BATCH_SIZE: 16
 
       # Chunking
@@ -290,7 +290,7 @@ services:
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_LLM_MODEL: ${OLLAMA_LLM_MODEL:-qwen3:8b}
       OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-qwen3-embedding:0.6b}
-      OLLAMA_TIMEOUT: 30
+      OLLAMA_TIMEOUT: 120
       EMBED_BATCH_SIZE: 16
 
       # Chunking
