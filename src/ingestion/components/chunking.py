@@ -99,6 +99,7 @@ class AgriMetadataSanitizer(BaseNodeTransformer):
             # Serialize headings list into a searchable string for BM25 hybrid boost
             headings = node.metadata.get("headings", [])
             if headings and isinstance(headings, list):
+                headings = headings[-3:] if len(headings) > 3 else headings
                 headings_str = " > ".join(str(h) for h in headings)
                 metadata_dict[WeaviateProperty.SECTION_HIERARCHY] = headings_str
                 # Prepend headings to node content for embeddings and contextualized content

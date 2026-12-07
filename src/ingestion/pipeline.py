@@ -1,17 +1,36 @@
 import logging
 from typing import List
 from llama_index.core.ingestion import DocstoreStrategy, IngestionCache, IngestionPipeline
-from llama_index.core.schema import BaseNode
+from llama_index.core.schema import BaseNode, TransformComponent
 from llama_index.core.storage.docstore import SimpleDocumentStore
 
 from src.config import Settings
 from src.ingestion.base.reader import BaseDocumentReader
 from src.ingestion.base.store import BaseVectorStoreProvider
+from src.ingestion.base.node_transformer import BaseNodeTransformer
 from src.ingestion.components.embeddings import build_qwen3_ollama_embedder
 from src.ingestion.components.chunking import AgriMetadataSanitizer, build_docling_node_parser
 
 
 logger = logging.getLogger(__name__)
+
+
+class ContentDeduplicator(BaseNodeTransformer):
+    """Deduplicates nodes by text content to prevent duplicate chunks from chunker."""
+    
+    def __call__(self, nodes: List[BaseNode], **kwargs) -> List[BaseNode]:
+        seen_texts = set()
+        deduplicated = []
+        for node in nodes:
+            text_key = node.text.strip()
+            if text_key not in seen_texts:
+                seen_texts.add(text_key)
+                deduplicated.append(node)
+        
+        if len(deduplicated) < len(nodes):
+            logger.info("Deduplicated %d nodes with identical text content", len(nodes) - len(deduplicated))
+        
+        return deduplicated
 
 
 class IngestionOrchestrator:
@@ -90,6 +109,7 @@ class IngestionOrchestrator:
 
         node_parser = build_docling_node_parser(max_tokens=self.config.max_chunk_tokens)
         metadata_sanitizer = AgriMetadataSanitizer(domain_tag=self.config.domain_tag)
+        content_deduplicator = ContentDeduplicator()
         embed_model = build_qwen3_ollama_embedder(self.config)
 
         vector_store = await self.store_provider.get_async_vector_store()
@@ -98,6 +118,7 @@ class IngestionOrchestrator:
             transformations=[
                 node_parser,
                 metadata_sanitizer,
+                content_deduplicator,
                 embed_model,
             ],
             vector_store=vector_store,

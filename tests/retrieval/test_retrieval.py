@@ -33,7 +33,7 @@ async def test_retrieval_service():
     assert isinstance(results, list), "Retrieval should return a list of nodes"
     print(f"\n✅ Retrieval complete. {len(results)} documents retrieved for query: '{query}'. \n ")
     for i, node in enumerate(results):
-        print(f"{i}) score: {node.score}, Text: {node.text} \n----------")
+        print(f"{i}) score: {node.score}, node_id: {node.node_id}, Text: {node.text} \n----------")
     if weaviate_provider:
         await weaviate_provider.aclose()
 
