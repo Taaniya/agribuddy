@@ -8,8 +8,8 @@ from llama_index.readers.docling import DoclingReader
 from docling.datamodel.base_models import InputFormat
 from docling.document_converter import DocumentConverter, PdfFormatOption
 from docling_core.types.doc import DoclingDocument, SectionHeaderItem, TextItem
-from docling.datamodel.pipeline_options import EasyOcrOptions, PdfPipelineOptions, RapidOcrOptions
-# from llama_index.core import SimpleDirectoryReader
+from docling.datamodel.pipeline_options import EasyOcrOptions, PdfPipelineOptions, RapidOcrOptions, HeadingHierarchyOptions
+
 
 
 from src.ingestion.base.reader import BaseDocumentReader
@@ -21,13 +21,17 @@ def get_document_converter(ocr_type: str = "easy_ocr") -> DocumentConverter:
     """Create a DocumentConverter with specified OCR configuration."""
     if ocr_type == "rapid_ocr":
         pipeline_options = PdfPipelineOptions(
+            do_ocr=True,
             ocr_options=RapidOcrOptions(),
             generate_page_images=True,
+            heading_hierarchy_options=HeadingHierarchyOptions(enabled=True)
         )
     else:  # default to easy_ocr
         pipeline_options = PdfPipelineOptions(
+            do_ocr=True,
             ocr_options=EasyOcrOptions(),
             generate_page_images=True,
+            heading_hierarchy_options=HeadingHierarchyOptions(enabled=True)
         )
     
     return DocumentConverter(
@@ -53,13 +57,13 @@ def repair_docling_hierarchy(doc: DoclingDocument) -> DoclingDocument:
 
     # 2. If a short [text] line is immediately followed by a [section_header],
     # merge it into that header so it doesn't become a 3-token orphan chunk
-    elif isinstance(item, TextItem) and len(item.text.split()) <= 5:
-      if i + 1 < len(items) and isinstance(items[i + 1][0], SectionHeaderItem):
-        next_header = items[i + 1][0]
-        next_header.text = f"{item.text.strip()} {next_header.text.strip()}"
-        item.text = ""  # Clear orphan text so HybridChunker skips it
-      else:
-        prev_was_header = False
+    # elif isinstance(item, TextItem) and len(item.text.split()) <= 5:
+    #   if i + 1 < len(items) and isinstance(items[i + 1][0], SectionHeaderItem):
+    #     next_header = items[i + 1][0]
+    #     next_header.text = f"{item.text.strip()} {next_header.text.strip()}"
+    #     item.text = ""  # Clear orphan text so HybridChunker skips it
+    #   else:
+    #     prev_was_header = False
     else:
       # Ignore empty [picture] items when tracking consecutive headers
       if getattr(item, "text", "").strip():
@@ -75,6 +79,16 @@ class AgriDoclingReader(BaseDocumentReader):
     def __init__(self, ocr_type: str = "easy_ocr") -> None:
         self._reader = DoclingReader(export_type=DoclingReader.ExportType.JSON)
         self.converter = get_document_converter(ocr_type)
+        logger.info(f"Document Reader with OCR Type: {ocr_type} initialized.")
+
+    # def _process_pdf(self, pdf_path: Path) -> Document:
+    #     """Process a single PDF file synchronously."""
+    #     conv_res = self.converter.convert(pdf_path)
+    #     repaired_doc = repair_docling_hierarchy(conv_res.document)
+    #     return Document(
+    #         text=repaired_doc.model_dump_json(),
+    #         metadata={"file_path": str(pdf_path)},
+    #     )
 
     def load_documents(self, input_path: Path) -> List[Document]:
         if not input_path.exists():
@@ -96,16 +110,39 @@ class AgriDoclingReader(BaseDocumentReader):
             logger.info(f"Processing {pdf_path}...")
             conv_res = self.converter.convert(pdf_path)
             repaired_doc = repair_docling_hierarchy(conv_res.document)
-            
+
             # Serialize as JSON so DoclingNodeParser preserves the repaired tree
             document = Document(
                 text=repaired_doc.model_dump_json(),
                 metadata={"file_path": str(pdf_path)},
             )
             documents.append(document)
-        
+            # document = self._process_pdf(pdf_path)
         logger.info(f"Successfully parsed {len(documents)} document(s) via Docling in {time.time() - start} seconds.")
         return documents
+
+    # async def aload_documents(self, input_path: Path) -> List[Document]:
+    #     """Async version that processes PDFs concurrently."""
+    #     if not input_path.exists():
+    #         raise FileNotFoundError(f"Input directory not found: {input_path}")
+    #
+    #     logger.info("Scanning directory %s for PDF documents...", input_path)
+    #
+    #     # Get all PDF files recursively
+    #     pdf_files = sorted(input_path.rglob("*.pdf"))
+    #
+    #     if not pdf_files:
+    #         logger.warning(f"No PDF files found in {input_path}")
+    #         return []
+    #
+    #     start = time.time()
+    #
+    #     # Process PDFs concurrently using asyncio.to_thread
+    #     tasks = [asyncio.to_thread(self._process_pdf, pdf_path) for pdf_path in pdf_files]
+    #     documents = await asyncio.gather(*tasks)
+    #
+    #     logger.info(f"Successfully parsed {len(documents)} document(s) via Docling in {time.time() - start} seconds.")
+    #     return documents
 
 
     # async def lazy_load_data(self, file_path, extra_info=None):

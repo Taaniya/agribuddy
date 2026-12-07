@@ -118,12 +118,3 @@ def run_ingestion_task(self, file_path: str = None) -> dict:
     except Exception as exc:
         logger.error(f"Ingestion task failed: {exc}", exc_info=True)
         raise self.retry(exc=exc, countdown=10)
-    finally:
-        # Ensure event loop is properly closed to avoid resource warnings
-        import asyncio
-        try:
-            loop = asyncio.get_event_loop()
-            if not loop.is_closed():
-                loop.close()
-        except:
-            pass

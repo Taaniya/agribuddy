@@ -87,6 +87,10 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
         await self._async_client.collections.create(
             name=collection_name,
             vectorizer_config=Configure.Vectorizer.none(),
+            vector_index_config=Configure.VectorIndex.hnsw(
+                distance_metric=VectorDistances.COSINE,
+                quantizer=Configure.VectorIndex.Quantizer.none(),
+            ),
             inverted_index_config=Configure.inverted_index(
                 bm25_b=0.75,
                 bm25_k1=1.2,
@@ -117,6 +121,8 @@ class DockerWeaviateProvider(BaseVectorStoreProvider):
         """Get the vector store with async client."""
         if self._async_client is None:
             await self._connect_async()
+        # Ensure collection exists before returning vector store
+        await self.initialize_collection_async()
         return WeaviateVectorStore(
             weaviate_client=self._async_client,
             index_name=self._config.weaviate_collection_name,

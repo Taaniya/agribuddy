@@ -69,7 +69,7 @@ Guidelines:
             QAMessage(role="system", content=QATemplate.SYSTEM_PROMPT),
             QAMessage(
                 role="user",
-                content=f"""Context:
+                content=f"""Context:\n
 {combined_context}
 
 Question: {query}

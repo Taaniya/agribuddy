@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from src.config import settings
 
 from src.retrieval.service import RetrievalService
-from services.conversation.service import ConversationService
+from src.services.conversation.service import ConversationService
 from src.api.routers import ingestion as ingestion_router
 from src.api.routers import retrieval as retrieval_router
 from src.services.ingestion.service import IngestionService

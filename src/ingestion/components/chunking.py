@@ -87,7 +87,6 @@ class AgriMetadataSanitizer(BaseNodeTransformer):
             # Build metadata using the Pydantic model
             metadata_dict = {
                 WeaviateProperty.DOMAIN: self.domain_tag,
-                WeaviateProperty.SOURCE_FILE: str(node.metadata.get("file_name", "unknown")),
             }
 
             # Extract page number from Docling provenance items if available
@@ -103,12 +102,14 @@ class AgriMetadataSanitizer(BaseNodeTransformer):
                 headings_str = " > ".join(str(h) for h in headings)
                 metadata_dict[WeaviateProperty.SECTION_HIERARCHY] = headings_str
                 # Prepend headings to node content for embeddings and contextualized content
-                node.text = f"Section: {headings_str}\n\n{node.text}"
+                node.text = f"Section headings: {headings_str}\n\nContent: {node.text}"
 
             # Convert binary_hash or complex origin dicts safely
             origin = node.metadata.get("origin", {})
             if isinstance(origin, dict) and "binary_hash" in origin:
                 metadata_dict[WeaviateProperty.DOCUMENT_HASH] = str(origin["binary_hash"])
+                if "filename" in origin:
+                    metadata_dict[WeaviateProperty.SOURCE_FILE] = origin["filename"]
 
             # Validate and create NodeMetadata model
             node_meta = NodeMetadata(**metadata_dict)
