@@ -8,8 +8,9 @@ from llama_index.readers.docling import DoclingReader
 from docling.datamodel.base_models import InputFormat
 from docling.document_converter import DocumentConverter, PdfFormatOption
 from docling_core.types.doc import DoclingDocument, SectionHeaderItem, TextItem
-from docling.datamodel.pipeline_options import EasyOcrOptions, PdfPipelineOptions, RapidOcrOptions, HeadingHierarchyOptions
-
+from docling.datamodel.pipeline_options import (EasyOcrOptions, PdfPipelineOptions, RapidOcrOptions,
+                                                HeadingHierarchyOptions, OcrMacOptions)
+from docling.datamodel.document import ConversionResult
 
 
 from src.ingestion.base.reader import BaseDocumentReader
@@ -17,23 +18,43 @@ from src.ingestion.base.reader import BaseDocumentReader
 logger = logging.getLogger(__name__)
 
 
-def get_document_converter(ocr_type: str = "easy_ocr") -> DocumentConverter:
+def get_document_converter(ocr_type: str = "mac_ocr") -> DocumentConverter:
     """Create a DocumentConverter with specified OCR configuration."""
     if ocr_type == "rapid_ocr":
-        pipeline_options = PdfPipelineOptions(
+        ocr_options = RapidOcrOptions()
+    elif ocr_type == "mac_ocr":
+        ocr_options = OcrMacOptions(
+                        lang=["en-US"],  # Optional: pass BCP-47 language codes (e.g., ["en-US", "de-DE"])
+                        force_full_page_ocr=False)
+    else:
+        ocr_options = EasyOcrOptions()
+
+    pipeline_options = PdfPipelineOptions(
             do_ocr=True,
-            ocr_options=RapidOcrOptions(),
+            ocr_options=ocr_options,
             generate_page_images=True,
+            images_scale=2.0,
             heading_hierarchy_options=HeadingHierarchyOptions(enabled=True)
         )
-    else:  # default to easy_ocr
-        pipeline_options = PdfPipelineOptions(
-            do_ocr=True,
-            ocr_options=EasyOcrOptions(),
-            generate_page_images=True,
-            heading_hierarchy_options=HeadingHierarchyOptions(enabled=True)
-        )
-    
+    # elif ocr_type == "mac_ocr":
+    #     pipeline_options = PdfPipelineOptions(
+    #                                           do_ocr=True,
+    #                                           ocr_options = OcrMacOptions(
+    #                     lang=["en-US"],  # Optional: pass BCP-47 language codes (e.g., ["en-US", "de-DE"])
+    #                     force_full_page_ocr=False),  # Set to True for scanned PDFs with broken/missing text layers
+    #                     images_scale=2.0,
+    #                     heading_hierarchy_options = HeadingHierarchyOptions(enabled=True
+    #                                                                         )
+    #                                           )
+    # else:  # default to easy_ocr
+    #     pipeline_options = PdfPipelineOptions(
+    #         do_ocr=True,
+    #         ocr_options=EasyOcrOptions(),
+    #         generate_page_images=True,
+    #         images_scale=2.0,
+    #         heading_hierarchy_options=HeadingHierarchyOptions(enabled=True)
+    #     )
+    #
     return DocumentConverter(
         format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options)}
     )
@@ -76,9 +97,10 @@ def repair_docling_hierarchy(doc: DoclingDocument) -> DoclingDocument:
 class AgriDoclingReader(BaseDocumentReader):
     """Extracts structured JSON representations of documents via docling."""
 
-    def __init__(self, ocr_type: str = "easy_ocr") -> None:
+    def __init__(self, ocr_type: str = "mac_ocr") -> None:
         self._reader = DoclingReader(export_type=DoclingReader.ExportType.JSON)
         self.converter = get_document_converter(ocr_type)
+
         logger.info(f"Document Reader with OCR Type: {ocr_type} initialized.")
 
     # def _process_pdf(self, pdf_path: Path) -> Document:
@@ -108,8 +130,8 @@ class AgriDoclingReader(BaseDocumentReader):
         
         for pdf_path in pdf_files:
             logger.info(f"Processing {pdf_path}...")
-            conv_res = self.converter.convert(pdf_path)
-            repaired_doc = repair_docling_hierarchy(conv_res.document)
+            conv_res: ConversionResult = self.converter.convert(pdf_path)
+            repaired_doc: DoclingDocument = repair_docling_hierarchy(conv_res.document)
 
             # Serialize as JSON so DoclingNodeParser preserves the repaired tree
             document = Document(

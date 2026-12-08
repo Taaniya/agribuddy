@@ -10,7 +10,7 @@ dependencies = [
     "alembic==1.16.5",
     "arize-phoenix>=14.0.0",
     "celery[redis]>=5.7.0",
-    "docling[easyocr,rapidocr]>=2.154.0",
+    "docling[easyocr,ocrmac,rapidocr]>=2.154.0",
     "fastapi>=0.135.2",
     "httpx2>=2.16.2",
     "ipykernel>=7.4.0",

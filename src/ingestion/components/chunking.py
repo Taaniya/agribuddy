@@ -62,8 +62,6 @@ class OCRPictureSerializerProvider(ChunkingSerializerProvider):
 def build_docling_node_parser(max_tokens: int = 512) -> DoclingNodeParser:
     """Factory for Layout-aware DoclingNodeParser using HybridChunker"""
 
-
-
     hf_tokenizer = AutoTokenizer.from_pretrained(settings.chunking_tokenizer_model)
     tokenizer = HuggingFaceTokenizer(tokenizer=hf_tokenizer, max_tokens=max_tokens, use_fast=True)
     chunker = HybridChunker(tokenizer=tokenizer,
@@ -74,7 +72,7 @@ def build_docling_node_parser(max_tokens: int = 512) -> DoclingNodeParser:
     return DoclingNodeParser(chunker=chunker)
 
 
-class AgriMetadataSanitizer(BaseNodeTransformer):
+class NodeMetadataSanitizer(BaseNodeTransformer):
     """
     Flattens nested Docling provenance metadata into Weaviate-compatible
     primitive types (str, int, float, bool) and injects domain tags.

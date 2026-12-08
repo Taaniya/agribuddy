@@ -9,7 +9,7 @@ from src.ingestion.base.reader import BaseDocumentReader
 from src.ingestion.base.store import BaseVectorStoreProvider
 from src.ingestion.base.node_transformer import BaseNodeTransformer
 from src.ingestion.components.embeddings import build_qwen3_ollama_embedder
-from src.ingestion.components.chunking import AgriMetadataSanitizer, build_docling_node_parser
+from src.ingestion.components.chunking import NodeMetadataSanitizer, build_docling_node_parser
 
 
 logger = logging.getLogger(__name__)
@@ -108,7 +108,7 @@ class IngestionOrchestrator:
             return []
 
         node_parser = build_docling_node_parser(max_tokens=self.config.max_chunk_tokens)
-        metadata_sanitizer = AgriMetadataSanitizer(domain_tag=self.config.domain_tag)
+        node_metadata_sanitizer = NodeMetadataSanitizer(domain_tag=self.config.domain_tag)
         content_deduplicator = ContentDeduplicator()
         embed_model = build_qwen3_ollama_embedder(self.config)
 
@@ -117,7 +117,7 @@ class IngestionOrchestrator:
         pipeline = IngestionPipeline(
             transformations=[
                 node_parser,
-                metadata_sanitizer,
+                node_metadata_sanitizer,
                 content_deduplicator,
                 embed_model,
             ],
