@@ -34,6 +34,9 @@ async def test_retrieval_service():
     print(f"\n✅ Retrieval complete. {len(results)} documents retrieved for query: '{query}'. \n ")
     for i, node in enumerate(results):
         print(f"{i}) score: {node.score}, node_id: {node.node_id}, Text: {node.text} \n----------")
+    
+    # Clean up resources
+    await retrieval_service.aclose()
     if weaviate_provider:
         await weaviate_provider.aclose()
 

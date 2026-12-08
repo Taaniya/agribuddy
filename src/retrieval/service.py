@@ -178,3 +178,12 @@ class RetrievalService:
         )
         
         return results
+
+    async def aclose(self) -> None:
+        """Clean up resources held by the retrieval service and retrievers."""
+        if self._vector_retriever is not None:
+            await self._vector_retriever.aclose()
+            self._vector_retriever = None
+        if self._hybrid_retriever is not None:
+            await self._hybrid_retriever.aclose()
+            self._hybrid_retriever = None
