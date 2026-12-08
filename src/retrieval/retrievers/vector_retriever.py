@@ -87,3 +87,11 @@ class VectorRetriever(BaseRetriever):
         
         logger.debug("Async vector retrieval for query: '%s' with top_k=%d", query, retriever.similarity_top_k)
         return await retriever.aretrieve(query)
+
+    async def aclose(self) -> None:
+        """Clean up resources including the embedding model HTTP client."""
+        if self._retriever is not None:
+            embed_model = self._retriever._embed_model
+            if hasattr(embed_model, '_async_client') and embed_model._async_client is not None:
+                await embed_model._async_client.close()
+            self._retriever = None

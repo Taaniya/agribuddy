@@ -37,3 +37,11 @@ class BaseRetriever(ABC):
             List of NodeWithScore objects containing retrieved nodes and their scores
         """
         raise NotImplementedError
+
+    async def aclose(self) -> None:
+        """Clean up resources held by the retriever.
+        
+        This method should be called to close any open connections
+        (e.g., embedding model HTTP clients).
+        """
+        pass
