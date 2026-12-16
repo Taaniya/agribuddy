@@ -1,5 +1,6 @@
 import logging
 from typing import List
+from llama_index.embeddings.ollama import OllamaEmbedding
 from llama_index.core.ingestion import DocstoreStrategy, IngestionCache, IngestionPipeline
 from llama_index.core.schema import BaseNode, TransformComponent
 from llama_index.core.storage.docstore import SimpleDocumentStore
@@ -46,7 +47,7 @@ class IngestionOrchestrator:
         self.reader = reader
         self.store_provider = store_provider
 
-    async def run(self, force_refresh: bool = False) -> List[BaseNode]:
+    async def run(self, force_refresh: bool = False, file_path: str = None) -> List[BaseNode]:
         """Run the document ingestion pipeline.
 
         Orchestrates the end-to-end ingestion process: reading documents,
@@ -58,6 +59,9 @@ class IngestionOrchestrator:
             force_refresh: If True, clears the local cache and docstore before
                 ingestion to force reprocessing of all documents. Useful for
                 testing or when the vector store has been manually cleared.
+            file_path: Optional path to a specific file to ingest. If provided,
+                only this file will be processed. If None, all documents in the
+                input directory will be processed.
 
         Cache Files:
             cache_path: LlamaIndex's ingestion cache at
@@ -103,6 +107,17 @@ class IngestionOrchestrator:
             )
 
         documents = await self.reader.aload_documents(self.config.input_dir)
+        
+        # Filter documents if a specific file_path is provided
+        if file_path:
+            from pathlib import Path
+            target_path = Path(file_path).resolve()
+            documents = [doc for doc in documents if Path(doc.metadata.get("file_path", "")).resolve() == target_path]
+            if not documents:
+                logger.warning(f"No documents found matching file_path: {file_path}")
+                return []
+            logger.info(f"Processing {len(documents)} document(s) matching file_path: {file_path}")
+        
         if not documents:
             logger.warning("No documents found in %s. Exiting.", self.config.input_dir)
             return []
@@ -110,7 +125,7 @@ class IngestionOrchestrator:
         node_parser = build_docling_node_parser(max_tokens=self.config.max_chunk_tokens)
         node_metadata_sanitizer = NodeMetadataSanitizer(domain_tag=self.config.domain_tag)
         content_deduplicator = ContentDeduplicator()
-        embed_model = build_qwen3_ollama_embedder(self.config)
+        embed_model: OllamaEmbedding = build_qwen3_ollama_embedder(self.config)
 
         vector_store = await self.store_provider.get_async_vector_store()
 
@@ -133,6 +148,14 @@ class IngestionOrchestrator:
         # Persist ingestion cache locally to disk at cache_path & docstore state after successful upsert
         pipeline.cache.persist(str(cache_path))      # persis ingestion
         docstore.persist(str(docstore_path))
+
+        # Close embed model HTTP client to prevent resource leaks
+        if hasattr(embed_model, '_async_client') and hasattr(embed_model._async_client, "_client"):
+            await embed_model._async_client._client.aclose()
+
+        elif hasattr(embed_model, '_client') and embed_model._client is not None:
+            if hasattr(embed_model._client, 'close'):
+                embed_model._client.close()
 
         logger.info("Ingestion complete. %d nodes upserted into Weaviate.", len(nodes))
         return nodes

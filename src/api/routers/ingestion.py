@@ -35,19 +35,25 @@ def get_ingestion_service(request: Request) -> IngestionService:
 
 @router.post("", response_model=IngestionResponse)
 async def ingest_documents(
+    file_path: str = None,
     service: IngestionService = Depends(get_ingestion_service)
 ):
     """
     Trigger the document ingestion pipeline.
-    
+
     This endpoint reads documents from the configured input directory,
     processes them through the ingestion pipeline, and stores them in Weaviate.
-    
+
+    Args:
+        file_path: Optional path to a specific file to ingest. If provided,
+            only this file will be processed. If None, all documents in the
+            input directory will be processed.
+
     Returns:
         IngestionResponse: Status of the ingestion operation and count of nodes processed.
     """
     try:
-        result: Dict[str, Any] = await service.ingest_documents()
+        result: Dict[str, Any] = await service.ingest_documents(file_path=file_path)
         return IngestionResponse(**result)
     except Exception as e:
         logger.error(f"Ingestion failed: {str(e)} \n Error trace: {traceback.print_exc()}", exc_info=True)

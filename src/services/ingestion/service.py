@@ -43,14 +43,19 @@ class IngestionService:
             self._store_provider = DockerWeaviateProvider(config=self.config)
         return self._store_provider
 
-    async def ingest_documents(self) -> Dict[str, Any]:
+    async def ingest_documents(self, file_path: str = None) -> Dict[str, Any]:
         """
         Execute the document ingestion pipeline.
-        
+
+        Args:
+            file_path: Optional path to a specific file to ingest. If provided,
+                only this file will be processed. If None, all documents in the
+                input directory will be processed.
+
         Returns:
             Dictionary containing ingestion results including status,
             message, node count, and node data.
-        
+
         Raises:
             Exception: If ingestion fails.
         """
@@ -61,8 +66,8 @@ class IngestionService:
                 store_provider=self.store_provider,
             )
 
-            logger.info("Starting document ingestion...")
-            nodes = await orchestrator.run()
+            logger.info(f"Starting document ingestion for: {file_path or 'all files'}...")
+            nodes = await orchestrator.run(file_path=file_path)
             
             # Convert nodes to serializable format
             nodes_data = self._serialize_nodes(nodes)

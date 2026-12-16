@@ -95,16 +95,16 @@ def run_ingestion_task(self, file_path: str = None) -> dict:
     async def _run_ingestion() -> dict:
         global _ingestion_service, _store_provider
         # Fallback initialization if worker_init didn't run
-        fallback_init = False
         if _ingestion_service is None:
             logger.warning("Ingestion service not initialized, initializing now...")
             _store_provider = await DockerWeaviateProvider.create_async(settings)
             _ingestion_service = IngestionService(config=settings, store_provider=_store_provider)
-            fallback_init = True
-        result = await _ingestion_service.ingest_documents()
-        # Close provider if we initialized it in this task
-        if fallback_init and _store_provider:
+        result = await _ingestion_service.ingest_documents(file_path=file_path)
+        # Close the client to prevent resource leaks when using asyncio.run()
+        if _store_provider:
             await _store_provider.aclose()
+            _store_provider = None
+            _ingestion_service = None
         return result
 
     try:
