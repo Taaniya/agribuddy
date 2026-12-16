@@ -4,6 +4,7 @@ import logging
 from uuid import UUID
 from typing import List, Optional, AsyncGenerator
 
+from src.config import settings
 from src.models.conversation import ChatRequest, SessionResponse, MessageResponse
 from src.generation.generator import ResponseGenerator
 from src.generation.prompt_templates.chat_template import ChatMessage, RewrittenQuery
@@ -59,7 +60,7 @@ class ConversationService:
         """
 
         conversation_history = self.get_conversation_history(request.session_id)
-        top_k = 10
+        top_k = settings.retrieval_topk
         query = request.query
 
         # Persist user message to database

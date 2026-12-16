@@ -29,7 +29,7 @@ class RetrievalService:
         config: Settings,
         vector_store_provider: BaseVectorStoreProvider,
         default_retriever_type: RetrieverType = "hybrid",
-        similarity_top_k: int = 5,
+        similarity_top_k: int = 15,
         hybrid_alpha: float = 0.5,
         enable_query_processing: bool = True,
     ) -> None:

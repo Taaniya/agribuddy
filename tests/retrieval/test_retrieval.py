@@ -20,7 +20,7 @@ async def test_retrieval_service():
     retrieval_service = RetrievalService(
         vector_store_provider=weaviate_provider,
         default_retriever_type="hybrid",
-        similarity_top_k=10,
+        similarity_top_k=15,
         hybrid_alpha=0.5,
         enable_query_processing=True,
         config=settings

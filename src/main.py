@@ -36,7 +36,7 @@ async def lifespan(app: FastAPI):
     app.state.retrieval_service = RetrievalService(
         vector_store_provider=weaviate_provider,
         default_retriever_type=settings.default_retriever_type,
-        similarity_top_k=5,
+        similarity_top_k=settings.retrieval_topk,
         hybrid_alpha=0.5,
         enable_query_processing=True,
         config=settings

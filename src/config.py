@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     max_chunk_tokens: int = Field(default=512)
     domain_tag: str = Field(default="agriculture")
     chunking_tokenizer_model: str = Field(default="Qwen/Qwen2.5-0.5B")
-
+    retrieval_topk: int = 15
     # Retrieval Settings
     default_retriever_type: str = Field(default="hybrid")
 
