@@ -1,7 +1,135 @@
 
 # System Architecture
 
+## High-Level System Architecture
+
+```mermaid
+graph TB
+    subgraph "Frontend Layer"
+        UI[Streamlit UI]
+    end
+
+    subgraph "Backend API Layer"
+        API[FastAPI Backend]
+        Router1[Ingestion Router]
+        Router2[Conversation Router]
+        Router3[Health Router]
+    end
+
+    subgraph "Event-Driven Ingestion Pipeline"
+        Watchdog[Watchdog<br/>File System Monitor]
+        Redis[(Redis<br/>Message Broker)]
+        Celery[Celery Workers<br/>Task Queue]
+    end
+
+    subgraph "Document Processing"
+        Docling[Docling<br/>Document Parser]
+        Chunking[Chunking<br/>Component]
+        Embedding[Qwen3-Embedding<br/>via Ollama]
+    end
+
+    subgraph "Vector Database"
+        Weaviate[(Weaviate<br/>Hybrid Search<br/>BM25 + HNSW)]
+    end
+
+    subgraph "Relational Database"
+        Postgres[(PostgreSQL<br/>Session Persistence)]
+    end
+
+    subgraph "LLM Inference Layer"
+        Ollama[Ollama Server<br/>Local Model Serving]
+        QwenLLM[Qwen3-8B<br/>4-bit Quantized]
+    end
+
+    subgraph "Caching Layer"
+        Cache[Ingestion Cache<br/>pipeline_cache.json]
+    end
+
+    subgraph "Data Storage"
+        Docs[Document Storage<br/>data/handbooks/]
+    end
+
+    UI -->|HTTP Requests| API
+    API --> Router1
+    API --> Router2
+    API --> Router3
+
+    Router1 -->|Trigger Ingestion| Watchdog
+    Watchdog -->|File Events| Redis
+    Redis -->|Task Messages| Celery
+    Celery --> Docling
+    Docling --> Chunking
+    Chunking --> Embedding
+    Embedding --> Weaviate
+    Celery --> Cache
+
+    Docs --> Watchdog
+
+    Router2 -->|Query| Weaviate
+    Weaviate -->|Retrieved Chunks| API
+    API -->|Generate Response| Ollama
+    Ollama --> QwenLLM
+    QwenLLM --> API
+    API --> UI
+
+    Router2 -->|Save/Load Sessions| Postgres
+
+    Embedding --> Ollama
+    Ollama --> QwenLLM
+
+    style UI fill:#e1f5ff
+    style API fill:#fff4e1
+    style Watchdog fill:#ffe1e1
+    style Redis fill:#ffe1e1
+    style Celery fill:#ffe1e1
+    style Weaviate fill:#e1ffe1
+    style Postgres fill:#e1ffe1
+    style Ollama fill:#f0e1ff
+    style Cache fill:#f5f5f5
+    style Docs fill:#f5f5f5
+```
+
+## Tech Stack by Functional Layers
+
 Tech stack by functional layers to show exactly how data and inference flow through the system:
+
+## Data Flow Overview
+
+```mermaid
+flowchart LR
+    subgraph "Ingestion Flow"
+        A[PDF Documents] --> B[Watchdog Monitor]
+        B --> C[Redis Queue]
+        C --> D[Celery Worker]
+        D --> E[Docling Parser]
+        E --> F[Chunking]
+        F --> G[Qwen3-Embedding]
+        G --> H[Weaviate DB]
+        D --> I[Cache Check]
+    end
+
+    subgraph "Query Flow"
+        J[User Query] --> K[Streamlit UI]
+        K --> L[FastAPI Backend]
+        L --> M[PostgreSQL<br/>Load History]
+        L --> N[Qwen3-Embedding]
+        N --> O[Weaviate Hybrid Search]
+        O --> P[Retrieved Chunks]
+        P --> Q[Qwen3-8B LLM]
+        Q --> R[Generated Response]
+        R --> L
+        L --> S[PostgreSQL<br/>Save Session]
+        L --> K
+    end
+
+    style A fill:#f5f5f5
+    style H fill:#e1ffe1
+    style J fill:#e1f5ff
+    style K fill:#e1f5ff
+    style L fill:#fff4e1
+    style M fill:#e1ffe1
+    style S fill:#e1ffe1
+```
 * **Document Parsing & Ingestion:** Docling — Used for high-fidelity document parsing, layout analysis, and chunk-ready text extraction.
 * **Orchestration & Data Framework:** LlamaIndex — Manages the RAG pipeline data workflow, including data ingestion, node parsing, index management, and query routing.
 * **Vector Embeddings:** 
@@ -10,6 +138,15 @@ Tech stack by functional layers to show exactly how data and inference flow thro
 * **Local Inference & Model Serving:** Ollama — Serves as the orchestration layer for running, managing, and containerizing local LLMs and embedding models.
 * **Large Language Model (LLM):** [Qwen3-8B](https://ollama.com/library/qwen3:8b) (4-bit Quantized) — A resource-optimized, quantized local LLM utilized for synthesis, reasoning, and generating the final response.
 * **Database for hybrid search:** Weaviate - Open-source database capable of running hybrid search in production.  combines BM25 keyword search with HNSW vector indexing using relative score fusion by default.
+* Conversation session persistence - PostGres DB
+* **Event-driven ingestion** - The document ingestion pipeline uses an asynchronous, event-driven architecture composed of three decoupled components: Watchdog (File System Event Listener / Producer), Redis (Message Broker), and Celery (distributed task queue and worker execution layer).
+* **Ingestion Cache Layer** - The ingestion pipeline uses two complementary disk-based caching mechanisms to enable efficient incremental ingestion:
+
+  - **`pipeline_cache.json`** - LlamaIndex's ingestion cache that tracks transformation results (parsing, chunking, embedding outputs) to avoid redundant processing of identical document transformations. This stores the results of each transformation step, so if the same document content is processed again, the pipeline can skip expensive operations like embedding generation.
+
+  - **`docstore.json`** - LlamaIndex's document store that maintains document hashes and metadata for deduplication. It stores unique identifiers (hashes) for each processed document along with its metadata. Used with `DocstoreStrategy.UPSERTS`, it enables the pipeline to skip documents that have already been indexed in the vector store, preventing duplicate entries and ensuring idempotent ingestion runs.
+
+  Together, these caches work in tandem: `docstore.json` identifies which documents have already been processed at the document level, while `pipeline_cache.json` caches the intermediate transformation results. This dual-layer caching significantly reduces computational overhead and embedding generation costs, which is especially critical for local deployments where embedding generation is resource-intensive. When a new document is added or an existing document is modified, the caches are checked first—only new or changed documents trigger the full parsing, chunking, and embedding pipeline.  
 
 ## Core architectural advantages: -
 
@@ -18,6 +155,37 @@ Tech stack by functional layers to show exactly how data and inference flow thro
 * **Advanced Layout Parsing:** Docling provides structural layout awareness (tables, headers, hierarchy) during extraction, preventing loss of context during chunking.
 
 ## Ingestion
+
+### Event-Driven Ingestion Pipeline
+
+```mermaid
+sequenceDiagram
+    participant User as User/API
+    participant Watchdog as Watchdog<br/>File Monitor
+    participant Redis as Redis<br/>Message Broker
+    participant Celery as Celery Worker
+    participant Docling as Docling Parser
+    participant Chunking as Chunking
+    participant Embedding as Qwen3-Embedding
+    participant Weaviate as Weaviate DB
+    participant Cache as Ingestion Cache
+
+    User->>Watchdog: Add/Modify Document
+    Watchdog->>Watchdog: Detect File Event
+    Watchdog->>Redis: Publish Task Message
+    Redis->>Celery: Queue Task
+    Celery->>Cache: Check Cache (Skip if processed)
+    alt Document Not Cached
+        Celery->>Docling: Parse Document
+        Docling->>Chunking: Extract Chunks
+        Chunking->>Embedding: Generate Embeddings
+        Embedding->>Weaviate: Index Chunks (BM25 + Vector)
+        Celery->>Cache: Update Cache
+        Celery-->>User: Ingestion Complete
+    else Document Already Cached
+        Celery-->>User: Skipped (Already Processed)
+    end
+```
 
 ### Parsing with `Docling`
 Provides an elegant, out-of-the-box pipeline that handles scanned elements, recovers the text buried inside diagrams, and seamlessly structures everything into Markdown chunks for your vector database.
@@ -38,6 +206,80 @@ It supports multiple installation and deployment options for managed and self-ho
 
 ---
 
+## Deployment Architecture (Docker Compose)
+
+```mermaid
+graph TB
+    subgraph "Docker Compose Stack"
+        subgraph "Application Services"
+            Frontend[Streamlit Frontend<br/>:8501]
+            Backend[FastAPI Backend<br/>:8000]
+            CeleryWorker[Celery Worker<br/>Task Processing]
+            Watchdog[Watchdog Service<br/>File Monitor]
+        end
+
+        subgraph "Databases & Caching"
+            WeaviateDB[Weaviate<br/>:8080]
+            PostgresDB[PostgreSQL<br/>:5432]
+            RedisBroker[Redis<br/>:6379]
+        end
+
+        subgraph "External Services"
+            OllamaSvc[Ollama Server<br/>:11434<br/>Host Machine]
+        end
+
+        subgraph "Volumes"
+            DataVol[data/handbooks/]
+            CacheVol[.cache/]
+            PostgresVol[postgres_data/]
+        end
+    end
+
+    Frontend --> Backend
+    Backend --> WeaviateDB
+    Backend --> PostgresDB
+    Backend --> OllamaSvc
+    CeleryWorker --> WeaviateDB
+    CeleryWorker --> RedisBroker
+    CeleryWorker --> OllamaSvc
+    Watchdog --> RedisBroker
+    Watchdog --> DataVol
+
+    DataVol --> Watchdog
+    CacheVol --> CeleryWorker
+    PostgresVol --> PostgresDB
+
+    style Frontend fill:#e1f5ff
+    style Backend fill:#fff4e1
+    style CeleryWorker fill:#fff4e1
+    style Watchdog fill:#fff4e1
+    style WeaviateDB fill:#e1ffe1
+    style PostgresDB fill:#e1ffe1
+    style RedisBroker fill:#ffe1e1
+    style OllamaSvc fill:#f0e1ff
+    style DataVol fill:#f5f5f5
+    style CacheVol fill:#f5f5f5
+    style PostgresVol fill:#f5f5f5
+```
+
+### Deployment Commands
+
+```bash
+# Start all services
+docker compose up --build
+
+# Start in detached mode
+docker compose up -d --build
+
+# Stop all services
+docker compose down
+
+# View logs
+docker compose logs -f
+```
+
+---
+
 ![High Level Architecture Flow](docs/AgriBuddy_Architecture_Ingestion.png)
 
 ---
@@ -54,6 +296,40 @@ It supports multiple installation and deployment options for managed and self-ho
 
 
 ### RAG System
+
+```mermaid
+sequenceDiagram
+    participant User as User
+    participant UI as Streamlit UI
+    participant API as FastAPI Backend
+    participant Postgres as PostgreSQL
+    participant Weaviate as Weaviate DB
+    participant Embedding as Qwen3-Embedding
+    participant Ollama as Ollama Server
+    participant QwenLLM as Qwen3-8B LLM
+
+    User->>UI: Enter Query
+    UI->>API: POST /chat (query + session_id)
+    API->>Postgres: Load Chat History
+    Postgres-->>API: Previous Messages
+
+    API->>Embedding: Embed Query
+    Embedding->>Ollama: Generate Query Embedding
+    Ollama-->>Embedding: Query Vector
+    Embedding-->>API: Query Vector
+
+    API->>Weaviate: Hybrid Search (BM25 + Vector)
+    Weaviate-->>API: Retrieved Chunks
+
+    API->>Ollama: Generate Response (Context + Query + History)
+    Ollama->>QwenLLM: Inference
+    QwenLLM-->>Ollama: Generated Response
+    Ollama-->>API: Final Response
+
+    API->>Postgres: Save Chat Session
+    API-->>UI: Response
+    UI-->>User: Display Answer
+```
 
 ![High Level Architecture Flow](docs/AgriBuddy_Architecture_RAG_system.png)
 

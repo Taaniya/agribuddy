@@ -80,6 +80,17 @@ docker compose exec ollama ollama pull qwen3-embedding:0.6b
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed Docker deployment instructions.
 
+## System Architecture
+
+For detailed system architecture, design diagrams, and technical decisions, refer to [System Architecture and Design](System_Architecture_and_Design.md). This document includes:
+
+- **High-Level System Architecture** - Complete overview of frontend, backend, databases, event handling, and caching
+- **Event-Driven Ingestion Pipeline** - Sequence diagram showing document ingestion flow with Watchdog, Redis, and Celery
+- **RAG Query Flow** - Sequence diagram showing the retrieval-augmented generation process
+- **Deployment Architecture** - Docker Compose stack visualization with all services and volumes
+- **Data Flow Overview** - Ingestion and query flow diagrams
+- **Key Design Decisions** - Rationale for technology choices (Docling, Qwen3, Ollama, Weaviate)
+
 ## Project Structure
 
 ```
