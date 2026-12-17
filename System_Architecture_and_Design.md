@@ -150,14 +150,17 @@ Done -
 * Switch to hybrid retrieval as default type
 * Re-architected the system to be event-driven for ingestion - Incorporated Redis for message broker and celery for task queue, watchdog to detect changes in documents and trigger ingestion for every change.
 * Refine and check chunking. Current chunks are very small and isolated with no context of topic header or page header
+* Set up tracing to observe chunks retrieved & evaluate LLM generation output accordingly
+* Fixed minor bugs in preventing ingestion of duplicate docs across different ways- start, API, testing, celery etc.
+* Enhancements in handling connections with LLM and Embedding model inference service and closing them when necessary. 
+* Enhancement in chat session management to show previous chats for same session on UI on launching the app.
+* Enhancements in chunking strategy to improve retrieval relevance and import response generation quality.
 
 Next steps -
- 
-* Set up tracing to observe chunks retrieved & evaluate LLM generation output accordingly - WIP
 * Enable Google SSO / Oauth / Access control
 * Set up UI with 2 buttons - set up (to ingest documents & set up vector and BM25 index), reset to delete the indices from weaviate DB  
 * Set up API for retrieval (for testing purpose)
-* Package the entire app code using Docker. Add all the services / databases required to run our app into `compose.yaml` file so that anyone setting up this project can spin up the entire stack at once by running `docker compose up --build`
+* Package the entire app code using Docker. Add all the services / databases required to run our app into `compose.yaml` file so that anyone setting up this project can spin up the entire stack at once by running `docker compose up --build` - WIP
 * Add reranking
 * Include citations in response on UI
 * Ingest remaining docs in DB
