@@ -97,11 +97,12 @@ class NodeMetadataSanitizer(BaseNodeTransformer):
             # Serialize headings list into a searchable string for BM25 hybrid boost
             headings = node.metadata.get("headings", [])
             if headings and isinstance(headings, list):
-                headings = headings[-3:] if len(headings) > 3 else headings
-                headings_str = " > ".join(str(h) for h in headings)
-                metadata_dict[WeaviateProperty.SECTION_HIERARCHY] = headings_str
+                headings_ = headings[-3:] if len(headings) > 3 else headings
+                headings_str = " > ".join(str(h) for h in headings_)
+                formatted_headings = self.format_headings(headings)
+                metadata_dict[WeaviateProperty.SECTION_HIERARCHY] = formatted_headings
                 # Prepend headings to node content for embeddings and contextualized content
-                node.text = f"Section headings: {headings_str}\n\nContent: {node.text}"
+                node.text = f"Section headings: \n{formatted_headings}\n\nContent:\n {node.text}"
 
             # Convert binary_hash or complex origin dicts safely
             origin = node.metadata.get("origin", {})
@@ -130,3 +131,11 @@ class NodeMetadataSanitizer(BaseNodeTransformer):
             node.excluded_llm_metadata_keys = list(node.excluded_embed_metadata_keys)
 
         return nodes
+
+
+    def format_headings(self, headings: List[str]) -> str:
+        formatted_header = ""
+        for level, heading in enumerate(headings):
+            formatted_header += "  " * (level + 1) + f"H{level + 1}. " + f"{heading}\n"
+        return formatted_header
+
