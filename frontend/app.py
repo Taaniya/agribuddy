@@ -208,9 +208,18 @@ def main():
         sessions_data = list_sessions(st.session_state.user_id)
         if sessions_data:
             st.session_state.sessions = sessions_data["sessions"]
-            # Set current session to the most recent one
+            # Set current session to the most recent one and load its messages
             if st.session_state.sessions:
                 st.session_state.current_session_id = str(st.session_state.sessions[0]["session_id"])
+                # Load chat history for the current session
+                messages_data = get_session_messages(st.session_state.current_session_id)
+                if messages_data:
+                    st.session_state.messages = [
+                        {"role": msg["role"], "content": msg["content"]}
+                        for msg in messages_data
+                    ]
+                else:
+                    st.session_state.messages = []
     
     # Sidebar
     with st.sidebar:
