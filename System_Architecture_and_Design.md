@@ -43,6 +43,11 @@ graph TB
 
     subgraph "Caching Layer"
         Cache[Ingestion Cache<br/>pipeline_cache.json]
+        DocStore[Docstore<br/>docstore.json]
+    end
+
+    subgraph "Observability"
+        Phoenix[Arize Phoenix<br/>Tracing & Monitoring]
     end
 
     subgraph "Data Storage"
@@ -62,6 +67,10 @@ graph TB
     Chunking --> Embedding
     Embedding --> Weaviate
     Celery --> Cache
+    Celery --> DocStore
+
+    API --> Phoenix
+    Celery --> Phoenix
 
     Docs --> Watchdog
 
@@ -86,6 +95,8 @@ graph TB
     style Postgres fill:#e1ffe1
     style Ollama fill:#f0e1ff
     style Cache fill:#f5f5f5
+    style DocStore fill:#f5f5f5
+    style Phoenix fill:#ffe1ff
     style Docs fill:#f5f5f5
 ```
 
@@ -146,7 +157,8 @@ flowchart LR
 
   - **`docstore.json`** - LlamaIndex's document store that maintains document hashes and metadata for deduplication. It stores unique identifiers (hashes) for each processed document along with its metadata. Used with `DocstoreStrategy.UPSERTS`, it enables the pipeline to skip documents that have already been indexed in the vector store, preventing duplicate entries and ensuring idempotent ingestion runs.
 
-  Together, these caches work in tandem: `docstore.json` identifies which documents have already been processed at the document level, while `pipeline_cache.json` caches the intermediate transformation results. This dual-layer caching significantly reduces computational overhead and embedding generation costs, which is especially critical for local deployments where embedding generation is resource-intensive. When a new document is added or an existing document is modified, the caches are checked first—only new or changed documents trigger the full parsing, chunking, and embedding pipeline.  
+  Together, these caches work in tandem: `docstore.json` identifies which documents have already been processed at the document level, while `pipeline_cache.json` caches the intermediate transformation results. This dual-layer caching reduces the computational overhead and embedding generation costs, which is especially critical for local deployments where embedding generation is resource-intensive. When a new document is added or an existing document is modified, the caches are checked first—only new or changed documents trigger the full parsing, chunking, and embedding pipeline.
+* **Observability & Tracing** - Arize Phoenix provides OpenTelemetry-based observability for monitoring and debugging the RAG pipeline. It traces LLM calls, retrieval operations, and ingestion workflows to help identify performance bottlenecks, evaluate retrieval quality, and debug generation issues. The tracer is initialized with batch mode enabled for production to minimize latency overhead. If Phoenix is unavailable, the system gracefully falls back to a no-op tracer to ensure uninterrupted operation.  
 
 ## Core architectural advantages: -
 
