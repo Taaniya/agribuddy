@@ -160,7 +160,7 @@ Done -
 Next steps -
 * Enable Google SSO / Oauth / Access control
 * Set up UI with 2 buttons - set up (to ingest documents & set up vector and BM25 index), reset to delete the indices from weaviate DB  
-* Set up API for retrieval (for testing purpose)
+* Set up API for retrieval (for testing purpose) (Test case created)
 * Add reranking
 * Include citations in response on UI
 * Ingest remaining docs in DB
