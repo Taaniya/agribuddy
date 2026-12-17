@@ -85,10 +85,13 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed Docker deployment instructions.
 For detailed system architecture, design diagrams, and technical decisions, refer to [System Architecture and Design](System_Architecture_and_Design.md). This document includes:
 
 - **High-Level System Architecture** - Complete overview of frontend, backend, databases, event handling, and caching
+- **Component Design Diagram** - Detailed breakdown of each module with internal structure and responsibilities
 - **Event-Driven Ingestion Pipeline** - Sequence diagram showing document ingestion flow with Watchdog, Redis, and Celery
-- **RAG Query Flow** - Sequence diagram showing the retrieval-augmented generation process
-- **Deployment Architecture** - Docker Compose stack visualization with all services and volumes
+- **RAG Query Flow** - Sequence diagram showing the retrieval-augmented generation process with query rewriting
 - **Data Flow Overview** - Ingestion and query flow diagrams
+- **Database Schema Diagram** - PostgreSQL ER diagram and Weaviate collection schema
+- **API Specification Overview** - Visual representation of all API endpoints and request/response models
+- **Deployment Architecture** - Docker Compose stack visualization with all services and volumes
 - **Key Design Decisions** - Rationale for technology choices (Docling, Qwen3, Ollama, Weaviate)
 
 ## Project Structure

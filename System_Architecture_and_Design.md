@@ -123,13 +123,15 @@ flowchart LR
         J[User Query] --> K[Streamlit UI]
         K --> L[FastAPI Backend]
         L --> M[PostgreSQL<br/>Load History]
-        L --> N[Qwen3-Embedding]
-        N --> O[Weaviate Hybrid Search]
-        O --> P[Retrieved Chunks]
-        P --> Q[Qwen3-8B LLM]
-        Q --> R[Generated Response]
-        R --> L
-        L --> S[PostgreSQL<br/>Save Session]
+        M --> L
+        L --> N[Query Rewrite<br/>with History]
+        N --> O[Qwen3-Embedding]
+        O --> P[Weaviate Hybrid Search]
+        P --> Q[Retrieved Chunks]
+        Q --> R[Qwen3-8B LLM]
+        R --> S[Generated Response]
+        S --> L
+        L --> T[PostgreSQL<br/>Save Session]
         L --> K
     end
 
@@ -217,6 +219,311 @@ Weaviate, an open-source database, stands out for native multi-tenancy (one shar
 It supports multiple installation and deployment options for managed and self-hosted services including embedded weaviate for experimentation & prototyping on local, through Docker for small scale development and testing or on Kubernetes for scalable production deployment. 
 
 ---
+
+## Component Design Diagram
+
+```mermaid
+graph TB
+    subgraph "API Layer"
+        Main[FastAPI Main<br/>src/main.py]
+        ConvRouter[Conversation Router<br/>api/routers/conversation.py]
+        IngestRouter[Ingestion Router<br/>api/routers/ingestion.py]
+        RetrRouter[Retrieval Router<br/>api/routers/retrieval.py]
+    end
+
+    subgraph "Service Layer"
+        ConvSvc[Conversation Service<br/>services/conversation/service.py]
+        IngestSvc[Ingestion Service<br/>services/ingestion/service.py]
+        RetrSvc[Retrieval Service<br/>retrieval/service.py]
+    end
+
+    subgraph "Generation Module"
+        Generator[Response Generator<br/>generation/generator.py]
+        LLMClient[LLM Client<br/>generation/llm_client.py]
+        ChatTemplate[Chat Template<br/>generation/prompt_templates/chat_template.py]
+        QATemplate[QA Template<br/>generation/prompt_templates/qa_template.py]
+    end
+
+    subgraph "Ingestion Module"
+        Pipeline[Ingestion Pipeline<br/>ingestion/pipeline.py]
+        Watcher[File Watcher<br/>ingestion/watcher.py]
+        Tasks[Celery Tasks<br/>ingestion/tasks.py]
+        DoclingReader[Docling Reader<br/>ingestion/components/reader.py]
+        Chunking[Chunking Component<br/>ingestion/components/chunking.py]
+        Embeddings[Embeddings Component<br/>ingestion/components/embeddings.py]
+        WeaviateStore[Weaviate Store<br/>ingestion/vector_store/weaviate_client.py]
+    end
+
+    subgraph "Retrieval Module"
+        QueryProcessor[Query Processor<br/>retrieval/query_processor.py]
+        VectorRetriever[Vector Retriever<br/>retrieval/retrievers/vector_retriever.py]
+        HybridRetriever[Hybrid Retriever<br/>retrieval/retrievers/hybrid_retriever.py]
+    end
+
+    subgraph "Utilities"
+        Database[Database Utils<br/>utils/database.py]
+        Tracing[Tracing Utils<br/>utils/tracing.py]
+        Logging[Logging Config<br/>utils/logging_config.py]
+        Config[Configuration<br/>config.py]
+    end
+
+    subgraph "Data Models"
+        ConvModels[Conversation Models<br/>models/conversation.py]
+        DBModels[Database Models<br/>models/database/db_models.py]
+        NodeMetadata[Node Metadata<br/>ingestion/models/node_metadata.py]
+    end
+
+    Main --> ConvRouter
+    Main --> IngestRouter
+    Main --> RetrRouter
+
+    ConvRouter --> ConvSvc
+    IngestRouter --> IngestSvc
+    RetrRouter --> RetrSvc
+
+    ConvSvc --> Generator
+    ConvSvc --> RetrSvc
+    ConvSvc --> Database
+
+    Generator --> LLMClient
+    Generator --> ChatTemplate
+    Generator --> QATemplate
+    Generator --> Tracing
+
+    IngestSvc --> Pipeline
+    IngestSvc --> Watcher
+    IngestSvc --> Database
+
+    Pipeline --> DoclingReader
+    Pipeline --> Chunking
+    Pipeline --> Embeddings
+    Pipeline --> WeaviateStore
+    Pipeline --> Tracing
+
+    Watcher --> Tasks
+    Tasks --> Pipeline
+
+    RetrSvc --> QueryProcessor
+    RetrSvc --> VectorRetriever
+    RetrSvc --> HybridRetriever
+    RetrSvc --> Tracing
+
+    QueryProcessor --> VectorRetriever
+    QueryProcessor --> HybridRetriever
+
+    VectorRetriever --> WeaviateStore
+    HybridRetriever --> WeaviateStore
+
+    Chunking --> NodeMetadata
+    ConvSvc --> ConvModels
+    Database --> DBModels
+
+    Main --> Config
+    Main --> Logging
+
+    style Main fill:#fff4e1
+    style ConvRouter fill:#fff4e1
+    style IngestRouter fill:#fff4e1
+    style RetrRouter fill:#fff4e1
+    style ConvSvc fill:#e1f5ff
+    style IngestSvc fill:#e1f5ff
+    style RetrSvc fill:#e1f5ff
+    style Generator fill:#f0e1ff
+    style LLMClient fill:#f0e1ff
+    style ChatTemplate fill:#f0e1ff
+    style QATemplate fill:#f0e1ff
+    style Pipeline fill:#ffe1e1
+    style Watcher fill:#ffe1e1
+    style Tasks fill:#ffe1e1
+    style DoclingReader fill:#ffe1e1
+    style Chunking fill:#ffe1e1
+    style Embeddings fill:#ffe1e1
+    style WeaviateStore fill:#ffe1e1
+    style QueryProcessor fill:#e1ffe1
+    style VectorRetriever fill:#e1ffe1
+    style HybridRetriever fill:#e1ffe1
+    style Database fill:#f5f5f5
+    style Tracing fill:#f5f5f5
+    style Logging fill:#f5f5f5
+    style Config fill:#f5f5f5
+    style ConvModels fill:#f5f5f5
+    style DBModels fill:#f5f5f5
+    style NodeMetadata fill:#f5f5f5
+```
+
+## Database Schema Diagram
+
+### PostgreSQL Schema
+
+```mermaid
+erDiagram
+    User ||--o{ ChatSession : "has many"
+    ChatSession ||--o{ ChatMessage : "contains"
+
+    User {
+        UUID id PK
+        string email UK
+        datetime created_at
+        datetime updated_at
+    }
+
+    ChatSession {
+        UUID id PK
+        UUID user_id FK
+        string title
+        datetime created_at
+        datetime updated_at
+    }
+
+    ChatMessage {
+        UUID id PK
+        UUID session_id FK
+        enum role
+        text content
+        jsonb metadata
+        datetime created_at
+    }
+
+    User }|--|| ChatSession : "user_id"
+    ChatSession }|--o{ ChatMessage : "session_id"
+```
+
+### Weaviate Collection Schema
+
+```mermaid
+graph TB
+    subgraph "Weaviate Collection: agribuddy_chunks"
+        TEXT[TEXT<br/>DataType: TEXT<br/>Vectorized: Yes<br/>Filterable: Yes<br/>Searchable: Yes]
+        DOMAIN[DOMAIN<br/>DataType: TEXT<br/>Vectorized: No<br/>Filterable: Yes<br/>Searchable: Yes]
+        SOURCE_FILE[SOURCE_FILE<br/>DataType: TEXT<br/>Vectorized: No<br/>Filterable: Yes<br/>Searchable: No]
+        SECTION_HIERARCHY[SECTION_HIERARCHY<br/>DataType: TEXT<br/>Vectorized: No<br/>Filterable: Yes<br/>Searchable: Yes]
+        PAGE_NUMBER[PAGE_NUMBER<br/>DataType: INT<br/>Vectorized: No<br/>Filterable: Yes<br/>Searchable: No]
+        DOCUMENT_HASH[DOCUMENT_HASH<br/>DataType: TEXT<br/>Vectorized: No<br/>Filterable: Yes<br/>Searchable: No]
+    end
+
+    subgraph "Vector Index"
+        HNSW[HNSW Vector Index<br/>Distance: COSINE<br/>Quantizer: None]
+    end
+
+    subgraph "Inverted Index (BM25)"
+        BM25[BM25 Keyword Index<br/>b: 0.75<br/>k1: 1.2]
+    end
+
+    TEXT --> HNSW
+    TEXT --> BM25
+    DOMAIN --> BM25
+    SECTION_HIERARCHY --> BM25
+
+    style TEXT fill:#e1ffe1
+    style DOMAIN fill:#fff4e1
+    style SOURCE_FILE fill:#fff4e1
+    style SECTION_HIERARCHY fill:#fff4e1
+    style PAGE_NUMBER fill:#fff4e1
+    style DOCUMENT_HASH fill:#fff4e1
+    style HNSW fill:#f0e1ff
+    style BM25 fill:#ffe1e1
+```
+
+**Collection Properties:**
+- **TEXT**: Main chunk content (vectorized for semantic search)
+- **DOMAIN**: Domain tag for filtering (e.g., "agriculture")
+- **SOURCE_FILE**: Source document filename
+- **SECTION_HIERARCHY**: Document structure/hierarchy context
+- **PAGE_NUMBER**: Page number in source document
+- **DOCUMENT_HASH**: Unique hash for deduplication
+
+**Indexes:**
+- **HNSW Vector Index**: Cosine similarity for semantic search
+- **BM25 Inverted Index**: Keyword search with configurable parameters
+
+## API Specification Overview
+
+```mermaid
+graph TB
+    subgraph "Conversation API (/chat)"
+        POST1["POST /chat/sessions<br/>Create new session"]
+        GET1["GET /chat/sessions<br/>List user sessions"]
+        GET2["GET /chat/sessions/:id/messages<br/>Get session messages"]
+        DEL1["DELETE /chat/sessions/:id<br/>Delete session"]
+        POST2["POST /chat/sessions/:id/stream<br/>Stream chat response"]
+    end
+
+    subgraph "Ingestion API (/ingest)"
+        POST3["POST /ingest<br/>Trigger ingestion"]
+        GET3["GET /ingest/status<br/>Get ingestion status"]
+        DEL2["DELETE /ingest/collection<br/>Delete collection"]
+    end
+
+    subgraph "Retrieval API (/retrieve)"
+        POST4["POST /retrieve<br/>Retrieve documents"]
+    end
+
+    subgraph "Health API"
+        GET4["GET /health<br/>Health check"]
+    end
+
+    POST1 -->|201 Created| R1[SessionResponse]
+    GET1 -->|200 OK| R2[SessionListResponse]
+    GET2 -->|200 OK| R3[MessageResponse]
+    DEL1 -->|204 No Content| -
+    POST2 -->|200 OK| R4[StreamingResponse]
+
+    POST3 -->|200 OK| R5[IngestionResponse]
+    GET3 -->|200 OK| R6[StatusDict]
+    DEL2 -->|200 OK| R7[DeleteCollectionResponse]
+
+    POST4 -->|200 OK| R8[RetrievalResponse]
+    GET4 -->|200 OK| R9[HealthStatus]
+
+    style POST1 fill:#e1ffe1
+    style GET1 fill:#fff4e1
+    style GET2 fill:#fff4e1
+    style DEL1 fill:#ffe1e1
+    style POST2 fill:#e1ffe1
+    style POST3 fill:#e1ffe1
+    style GET3 fill:#fff4e1
+    style DEL2 fill:#ffe1e1
+    style POST4 fill:#e1ffe1
+    style GET4 fill:#fff4e1
+```
+
+### API Endpoints Summary
+
+**Conversation API (`/chat`)**
+- `POST /chat/sessions` - Create new chat session
+- `GET /chat/sessions?user_id={id}` - List all sessions for a user
+- `GET /chat/sessions/{session_id}/messages` - Get all messages in a session
+- `DELETE /chat/sessions/{session_id}` - Delete a session
+- `POST /chat/sessions/{session_id}/stream` - Stream chat response with query rewriting and retrieval
+
+**Ingestion API (`/ingest`)**
+- `POST /ingest?file_path={path}` - Trigger document ingestion (optional specific file)
+- `GET /ingest/status` - Get ingestion system status
+- `DELETE /ingest/collection` - Delete Weaviate collection (destructive)
+
+**Retrieval API (`/retrieve`)**
+- `POST /retrieve` - Retrieve documents with vector or hybrid search
+  - Parameters: `query`, `retriever_type` (vector/hybrid), `top_k`, `alpha`, `process_query`
+
+**Health API**
+- `GET /health` - System health check
+
+### Request/Response Models
+
+**Conversation Models:**
+- `ChatRequest` - query, user_id, session_id, chat_id
+- `SessionCreate` - user_id, title
+- `SessionResponse` - session_id, user_id, title, created_at, updated_at
+- `MessageResponse` - id, session_id, role, content, created_at
+
+**Ingestion Models:**
+- `IngestionResponse` - status, message, nodes_count, nodes
+- `DeleteCollectionResponse` - status, message, collection_name
+
+**Retrieval Models:**
+- `RetrievalRequest` - query, retriever_type, top_k, alpha, process_query
+- `RetrievalResponse` - query, results, count
+- `RetrievedNode` - node_id, text, score, metadata
 
 ## Deployment Architecture (Docker Compose)
 
@@ -325,7 +632,8 @@ sequenceDiagram
     API->>Postgres: Load Chat History
     Postgres-->>API: Previous Messages
 
-    API->>Embedding: Embed Query
+    API->>API: Query Rewrite (with History)
+    API->>Embedding: Embed Rewritten Query
     Embedding->>Ollama: Generate Query Embedding
     Ollama-->>Embedding: Query Vector
     Embedding-->>API: Query Vector
