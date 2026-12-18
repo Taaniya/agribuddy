@@ -11,7 +11,7 @@
 [![Streamlit](https://img.shields.io/badge/Streamlit-Latest-red.svg)](https://streamlit.io/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-yellow.svg)](LICENSE)
 
-[Quick Start](#quick-start) • [Features](#features) • [For Farmers](#for-farmers) • [For Developers](#for-developers) • [Deployment](#deployment)
+[Features](#features) • [For Farmers](#for-farmers) • [For Developers](#for-developers) • [Deployment](#deployment)
 
 </div>
 
