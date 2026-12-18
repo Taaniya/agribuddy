@@ -3,7 +3,102 @@
 
 ## High-Level System Architecture
 
-![High Level System Architecture](/docs/High_Level_System_Architecture.png)
+```mermaid
+graph TB
+    subgraph "Frontend Layer"
+        UI[Streamlit UI]
+    end
+
+    subgraph "Backend API Layer"
+        API[FastAPI Backend]
+        Router1[Ingestion Router]
+        Router2[Conversation Router]
+        Router3[Health Router]
+    end
+
+    subgraph "Event-Driven Ingestion Pipeline"
+        Watchdog[Watchdog<br/>File System Monitor]
+        Redis[(Redis<br/>Message Broker)]
+        Celery[Celery Workers<br/>Task Queue]
+    end
+
+    subgraph "Document Processing"
+        Docling[Docling<br/>Document Parser]
+        Chunking[Chunking<br/>Component]
+        Embedding[Qwen3-Embedding<br/>via Ollama]
+    end
+
+    subgraph "Vector Database"
+        Weaviate[(Weaviate<br/>Hybrid Search<br/>BM25 + HNSW)]
+    end
+
+    subgraph "Relational Database"
+        Postgres[(PostgreSQL<br/>Session Persistence)]
+    end
+
+    subgraph "LLM Inference Layer"
+        Ollama[Ollama Server<br/>Local Model Serving]
+        QwenLLM[Qwen3-8B<br/>4-bit Quantized]
+    end
+
+    subgraph "Caching Layer"
+        Cache[Ingestion Cache<br/>pipeline_cache.json]
+        DocStore[Docstore<br/>docstore.json]
+    end
+
+    subgraph "Observability"
+        Phoenix[Arize Phoenix<br/>Tracing & Monitoring]
+    end
+
+    subgraph "Data Storage"
+        Docs[Document Storage<br/>data/handbooks/]
+    end
+
+    UI -->|HTTP Requests| API
+    API --> Router1
+    API --> Router2
+    API --> Router3
+
+    Router1 -->|Trigger Ingestion| Watchdog
+    Watchdog -->|File Events| Redis
+    Redis -->|Task Messages| Celery
+    Celery --> Docling
+    Docling --> Chunking
+    Chunking --> Embedding
+    Embedding --> Weaviate
+    Celery --> Cache
+    Celery --> DocStore
+
+    API --> Phoenix
+    Celery --> Phoenix
+
+    Docs --> Watchdog
+
+    Router2 -->|Query| Weaviate
+    Weaviate -->|Retrieved Chunks| API
+    API -->|Generate Response| Ollama
+    Ollama --> QwenLLM
+    QwenLLM --> API
+    API --> UI
+
+    Router2 -->|Save/Load Sessions| Postgres
+
+    Embedding --> Ollama
+    Ollama --> QwenLLM
+
+    style UI fill:#e1f5ff
+    style API fill:#fff4e1
+    style Watchdog fill:#ffe1e1
+    style Redis fill:#ffe1e1
+    style Celery fill:#ffe1e1
+    style Weaviate fill:#e1ffe1
+    style Postgres fill:#e1ffe1
+    style Ollama fill:#f0e1ff
+    style Cache fill:#f5f5f5
+    style DocStore fill:#f5f5f5
+    style Phoenix fill:#ffe1ff
+    style Docs fill:#f5f5f5
+```
 
 ## Tech Stack by Functional Layers
 
@@ -11,7 +106,45 @@ Tech stack by functional layers to show exactly how data and inference flow thro
 
 ## Data Flow Overview
 
-![Data Flow Overview](/docs/Data_Flow_Overview.png)
+```mermaid
+flowchart LR
+    subgraph "Ingestion Flow"
+        A[PDF Documents] --> B[Watchdog Monitor]
+        B --> C[Redis Queue]
+        C --> D[Celery Worker]
+        D --> E[Docling Parser]
+        E --> F[Chunking]
+        F --> G[Qwen3-Embedding]
+        G --> H[Weaviate DB]
+        D --> I[Cache Check]
+    end
+    
+    subgraph "Query Flow"
+        J[User Query] --> K[Streamlit UI]
+        K --> L[FastAPI Backend]
+        L --> M[PostgreSQL<br/>Load History]
+        M --> L
+        L --> N[Query Rewrite<br/>with History]
+        N --> O[Qwen3-Embedding]
+        O --> P[Weaviate Hybrid Search]
+        P --> Q[Retrieved Chunks]
+        Q --> R[Qwen3-8B LLM]
+        R --> S[Generated Response]
+        S --> L
+        L --> T[PostgreSQL<br/>Save Session]
+        L --> K
+    end
+
+    style A fill:#f5f5f5
+    style H fill:#e1ffe1
+    style J fill:#e1f5ff
+    style K fill:#e1f5ff
+    style L fill:#fff4e1
+    style M fill:#e1ffe1
+    style S fill:#e1ffe1
+```
+
+    
 
 * **Document Parsing & Ingestion:** Docling — Used for high-fidelity document parsing, layout analysis, and chunk-ready text extraction.
 * **Orchestration & Data Framework:** LlamaIndex — Manages the RAG pipeline data workflow, including data ingestion, node parsing, index management, and query routing.
@@ -42,7 +175,34 @@ Tech stack by functional layers to show exactly how data and inference flow thro
 
 ### Event-Driven Ingestion Pipeline
 
-![Event-driven Ingestion Pipeline](/docs/Event_Driven_Ingestion_Pipeline_Sequence_diag.png)
+```mermaid
+sequenceDiagram
+    participant User as User/API
+    participant Watchdog as Watchdog<br/>File Monitor
+    participant Redis as Redis<br/>Message Broker
+    participant Celery as Celery Worker
+    participant Docling as Docling Parser
+    participant Chunking as Chunking
+    participant Embedding as Qwen3-Embedding
+    participant Weaviate as Weaviate DB
+    participant Cache as Ingestion Cache
+
+    User->>Watchdog: Add/Modify Document
+    Watchdog->>Watchdog: Detect File Event
+    Watchdog->>Redis: Publish Task Message
+    Redis->>Celery: Queue Task
+    Celery->>Cache: Check Cache (Skip if processed)
+    alt Document Not Cached
+        Celery->>Docling: Parse Document
+        Docling->>Chunking: Extract Chunks
+        Chunking->>Embedding: Generate Embeddings
+        Embedding->>Weaviate: Index Chunks (BM25 + Vector)
+        Celery->>Cache: Update Cache
+        Celery-->>User: Ingestion Complete
+    else Document Already Cached
+        Celery-->>User: Skipped (Already Processed)
+    end
+```
 
 ### Parsing with `Docling`
 Provides an elegant, out-of-the-box pipeline that handles scanned elements, recovers the text buried inside diagrams, and seamlessly structures everything into Markdown chunks for your vector database.
@@ -65,17 +225,207 @@ It supports multiple installation and deployment options for managed and self-ho
 
 ## Component Design Diagram
 
-![Component-Design Diagram](/docs/Component_design_diagram.png)
+```mermaid
+graph TB
+    subgraph "API Layer"
+        Main[FastAPI Main<br/>src/main.py]
+        ConvRouter[Conversation Router<br/>api/routers/conversation.py]
+        IngestRouter[Ingestion Router<br/>api/routers/ingestion.py]
+        RetrRouter[Retrieval Router<br/>api/routers/retrieval.py]
+    end
+
+    subgraph "Service Layer"
+        ConvSvc[Conversation Service<br/>services/conversation/service.py]
+        IngestSvc[Ingestion Service<br/>services/ingestion/service.py]
+        RetrSvc[Retrieval Service<br/>retrieval/service.py]
+    end
+
+    subgraph "Generation Module"
+        Generator[Response Generator<br/>generation/generator.py]
+        LLMClient[LLM Client<br/>generation/llm_client.py]
+        ChatTemplate[Chat Template<br/>generation/prompt_templates/chat_template.py]
+        QATemplate[QA Template<br/>generation/prompt_templates/qa_template.py]
+    end
+
+    subgraph "Ingestion Module"
+        Pipeline[Ingestion Pipeline<br/>ingestion/pipeline.py]
+        Watcher[File Watcher<br/>ingestion/watcher.py]
+        Tasks[Celery Tasks<br/>ingestion/tasks.py]
+        DoclingReader[Docling Reader<br/>ingestion/components/reader.py]
+        Chunking[Chunking Component<br/>ingestion/components/chunking.py]
+        Embeddings[Embeddings Component<br/>ingestion/components/embeddings.py]
+        WeaviateStore[Weaviate Store<br/>ingestion/vector_store/weaviate_client.py]
+    end
+
+    subgraph "Retrieval Module"
+        QueryProcessor[Query Processor<br/>retrieval/query_processor.py]
+        VectorRetriever[Vector Retriever<br/>retrieval/retrievers/vector_retriever.py]
+        HybridRetriever[Hybrid Retriever<br/>retrieval/retrievers/hybrid_retriever.py]
+    end
+
+    subgraph "Utilities"
+        Database[Database Utils<br/>utils/database.py]
+        Tracing[Tracing Utils<br/>utils/tracing.py]
+        Logging[Logging Config<br/>utils/logging_config.py]
+        Config[Configuration<br/>config.py]
+    end
+
+    subgraph "Data Models"
+        ConvModels[Conversation Models<br/>models/conversation.py]
+        DBModels[Database Models<br/>models/database/db_models.py]
+        NodeMetadata[Node Metadata<br/>ingestion/models/node_metadata.py]
+    end
+
+    Main --> ConvRouter
+    Main --> IngestRouter
+    Main --> RetrRouter
+
+    ConvRouter --> ConvSvc
+    IngestRouter --> IngestSvc
+    RetrRouter --> RetrSvc
+
+    ConvSvc --> Generator
+    ConvSvc --> RetrSvc
+    ConvSvc --> Database
+
+    Generator --> LLMClient
+    Generator --> ChatTemplate
+    Generator --> QATemplate
+    Generator --> Tracing
+
+    IngestSvc --> Pipeline
+    IngestSvc --> Watcher
+    IngestSvc --> Database
+
+    Pipeline --> DoclingReader
+    Pipeline --> Chunking
+    Pipeline --> Embeddings
+    Pipeline --> WeaviateStore
+    Pipeline --> Tracing
+
+    Watcher --> Tasks
+    Tasks --> Pipeline
+
+    RetrSvc --> QueryProcessor
+    RetrSvc --> VectorRetriever
+    RetrSvc --> HybridRetriever
+    RetrSvc --> Tracing
+
+    QueryProcessor --> VectorRetriever
+    QueryProcessor --> HybridRetriever
+
+    VectorRetriever --> WeaviateStore
+    HybridRetriever --> WeaviateStore
+
+    Chunking --> NodeMetadata
+    ConvSvc --> ConvModels
+    Database --> DBModels
+
+    Main --> Config
+    Main --> Logging
+
+    style Main fill:#fff4e1
+    style ConvRouter fill:#fff4e1
+    style IngestRouter fill:#fff4e1
+    style RetrRouter fill:#fff4e1
+    style ConvSvc fill:#e1f5ff
+    style IngestSvc fill:#e1f5ff
+    style RetrSvc fill:#e1f5ff
+    style Generator fill:#f0e1ff
+    style LLMClient fill:#f0e1ff
+    style ChatTemplate fill:#f0e1ff
+    style QATemplate fill:#f0e1ff
+    style Pipeline fill:#ffe1e1
+    style Watcher fill:#ffe1e1
+    style Tasks fill:#ffe1e1
+    style DoclingReader fill:#ffe1e1
+    style Chunking fill:#ffe1e1
+    style Embeddings fill:#ffe1e1
+    style WeaviateStore fill:#ffe1e1
+    style QueryProcessor fill:#e1ffe1
+    style VectorRetriever fill:#e1ffe1
+    style HybridRetriever fill:#e1ffe1
+    style Database fill:#f5f5f5
+    style Tracing fill:#f5f5f5
+    style Logging fill:#f5f5f5
+    style Config fill:#f5f5f5
+    style ConvModels fill:#f5f5f5
+    style DBModels fill:#f5f5f5
+    style NodeMetadata fill:#f5f5f5
+```
 
 ## Database Schema Diagram
 
 ### PostgreSQL Schema
 
-![Database Schema Diagram](/docs/DB_Schema_diagram.png)
+```mermaid
+erDiagram
+    User ||--o{ ChatSession : "has many"
+    ChatSession ||--o{ ChatMessage : "contains"
+
+    User {
+        UUID id PK
+        string email UK
+        datetime created_at
+        datetime updated_at
+    }
+
+    ChatSession {
+        UUID id PK
+        UUID user_id FK
+        string title
+        datetime created_at
+        datetime updated_at
+    }
+
+    ChatMessage {
+        UUID id PK
+        UUID session_id FK
+        enum role
+        text content
+        jsonb metadata
+        datetime created_at
+    }
+
+    User }|--|| ChatSession : "user_id"
+    ChatSession }|--o{ ChatMessage : "session_id"
+```
 
 ### Weaviate Collection Schema
 
-![Weaviate Collection Schema](/docs/Weaviate_collection_schema_diagram.png)
+```mermaid
+graph TB
+    subgraph "Weaviate Collection: agribuddy_chunks"
+        TEXT[TEXT<br/>DataType: TEXT<br/>Vectorized: Yes<br/>Filterable: Yes<br/>Searchable: Yes]
+        DOMAIN[DOMAIN<br/>DataType: TEXT<br/>Vectorized: No<br/>Filterable: Yes<br/>Searchable: Yes]
+        SOURCE_FILE[SOURCE_FILE<br/>DataType: TEXT<br/>Vectorized: No<br/>Filterable: Yes<br/>Searchable: No]
+        SECTION_HIERARCHY[SECTION_HIERARCHY<br/>DataType: TEXT<br/>Vectorized: No<br/>Filterable: Yes<br/>Searchable: Yes]
+        PAGE_NUMBER[PAGE_NUMBER<br/>DataType: INT<br/>Vectorized: No<br/>Filterable: Yes<br/>Searchable: No]
+        DOCUMENT_HASH[DOCUMENT_HASH<br/>DataType: TEXT<br/>Vectorized: No<br/>Filterable: Yes<br/>Searchable: No]
+    end
+
+    subgraph "Vector Index"
+        HNSW[HNSW Vector Index<br/>Distance: COSINE<br/>Quantizer: None]
+    end
+
+    subgraph "Inverted Index (BM25)"
+        BM25[BM25 Keyword Index<br/>b: 0.75<br/>k1: 1.2]
+    end
+
+    TEXT --> HNSW
+    TEXT --> BM25
+    DOMAIN --> BM25
+    SECTION_HIERARCHY --> BM25
+
+    style TEXT fill:#e1ffe1
+    style DOMAIN fill:#fff4e1
+    style SOURCE_FILE fill:#fff4e1
+    style SECTION_HIERARCHY fill:#fff4e1
+    style PAGE_NUMBER fill:#fff4e1
+    style DOCUMENT_HASH fill:#fff4e1
+    style HNSW fill:#f0e1ff
+    style BM25 fill:#ffe1e1
+```
 
 **Collection Properties:**
 - **TEXT**: Main chunk content (vectorized for semantic search)
@@ -91,7 +441,54 @@ It supports multiple installation and deployment options for managed and self-ho
 
 ## API Specification Overview
 
-![API Specification Overview](/docs/API_Specs_Overview.png)
+```mermaid
+graph TB
+    subgraph "Conversation API (/chat)"
+        POST1["POST /chat/sessions<br/>Create new session"]
+        GET1["GET /chat/sessions<br/>List user sessions"]
+        GET2["GET /chat/sessions/:id/messages<br/>Get session messages"]
+        DEL1["DELETE /chat/sessions/:id<br/>Delete session"]
+        POST2["POST /chat/sessions/:id/stream<br/>Stream chat response"]
+    end
+
+    subgraph "Ingestion API (/ingest)"
+        POST3["POST /ingest<br/>Trigger ingestion"]
+        GET3["GET /ingest/status<br/>Get ingestion status"]
+        DEL2["DELETE /ingest/collection<br/>Delete collection"]
+    end
+
+    subgraph "Retrieval API (/retrieve)"
+        POST4["POST /retrieve<br/>Retrieve documents"]
+    end
+
+    subgraph "Health API"
+        GET4["GET /health<br/>Health check"]
+    end
+
+    POST1 -->|201 Created| R1[SessionResponse]
+    GET1 -->|200 OK| R2[SessionListResponse]
+    GET2 -->|200 OK| R3[MessageResponse]
+    DEL1 -->|204 No Content| -
+    POST2 -->|200 OK| R4[StreamingResponse]
+
+    POST3 -->|200 OK| R5[IngestionResponse]
+    GET3 -->|200 OK| R6[StatusDict]
+    DEL2 -->|200 OK| R7[DeleteCollectionResponse]
+
+    POST4 -->|200 OK| R8[RetrievalResponse]
+    GET4 -->|200 OK| R9[HealthStatus]
+
+    style POST1 fill:#e1ffe1
+    style GET1 fill:#fff4e1
+    style GET2 fill:#fff4e1
+    style DEL1 fill:#ffe1e1
+    style POST2 fill:#e1ffe1
+    style POST3 fill:#e1ffe1
+    style GET3 fill:#fff4e1
+    style DEL2 fill:#ffe1e1
+    style POST4 fill:#e1ffe1
+    style GET4 fill:#fff4e1
+```
 
 ### API Endpoints Summary
 
@@ -133,7 +530,59 @@ It supports multiple installation and deployment options for managed and self-ho
 
 ## Deployment Architecture (Docker Compose)
 
-![Deployment Architecture (Docker Compose)](/docs/Deployment_Architecture.png)
+```mermaid
+graph TB
+    subgraph "Docker Compose Stack"
+        subgraph "Application Services"
+            Frontend[Streamlit Frontend<br/>:8501]
+            Backend[FastAPI Backend<br/>:8000]
+            CeleryWorker[Celery Worker<br/>Task Processing]
+            Watchdog[Watchdog Service<br/>File Monitor]
+        end
+
+        subgraph "Databases & Caching"
+            WeaviateDB[Weaviate<br/>:8080]
+            PostgresDB[PostgreSQL<br/>:5432]
+            RedisBroker[Redis<br/>:6379]
+        end
+
+        subgraph "External Services"
+            OllamaSvc[Ollama Server<br/>:11434<br/>Host Machine]
+        end
+
+        subgraph "Volumes"
+            DataVol[data/handbooks/]
+            CacheVol[.cache/]
+            PostgresVol[postgres_data/]
+        end
+    end
+
+    Frontend --> Backend
+    Backend --> WeaviateDB
+    Backend --> PostgresDB
+    Backend --> OllamaSvc
+    CeleryWorker --> WeaviateDB
+    CeleryWorker --> RedisBroker
+    CeleryWorker --> OllamaSvc
+    Watchdog --> RedisBroker
+    Watchdog --> DataVol
+
+    DataVol --> Watchdog
+    CacheVol --> CeleryWorker
+    PostgresVol --> PostgresDB
+
+    style Frontend fill:#e1f5ff
+    style Backend fill:#fff4e1
+    style CeleryWorker fill:#fff4e1
+    style Watchdog fill:#fff4e1
+    style WeaviateDB fill:#e1ffe1
+    style PostgresDB fill:#e1ffe1
+    style RedisBroker fill:#ffe1e1
+    style OllamaSvc fill:#f0e1ff
+    style DataVol fill:#f5f5f5
+    style CacheVol fill:#f5f5f5
+    style PostgresVol fill:#f5f5f5
+```
 
 ### Deployment Commands
 
@@ -153,7 +602,43 @@ docker compose logs -f
 
 ---
 
-![High Level Architecture Flow](docs/AgriBuddy_Architecture_Ingestion.png)
+### RAG System
+
+```mermaid
+sequenceDiagram
+    participant User as User
+    participant UI as Streamlit UI
+    participant API as FastAPI Backend
+    participant Postgres as PostgreSQL
+    participant Weaviate as Weaviate DB
+    participant Embedding as Qwen3-Embedding
+    participant Ollama as Ollama Server
+    participant QwenLLM as Qwen3-8B LLM
+
+    User->>UI: Enter Query
+    UI->>API: POST /chat (query + session_id)
+    API->>Postgres: Load Chat History
+    Postgres-->>API: Previous Messages
+
+    API->>API: Query Rewrite (with History)
+    API->>Embedding: Embed Rewritten Query
+    Embedding->>Ollama: Generate Query Embedding
+    Ollama-->>Embedding: Query Vector
+    Embedding-->>API: Query Vector
+
+    API->>Weaviate: Hybrid Search (BM25 + Vector)
+    Weaviate-->>API: Retrieved Chunks
+
+    API->>Ollama: Generate Response (Context + Query + History)
+    Ollama->>QwenLLM: Inference
+    QwenLLM-->>Ollama: Generated Response
+    Ollama-->>API: Final Response
+
+    API->>Postgres: Save Chat Session
+    API-->>UI: Response
+    UI-->>User: Display Answer
+```
+
 
 ---
 **Future scope**
@@ -172,13 +657,8 @@ docker compose logs -f
 ![High Level Architecture Flow](docs/AgriBuddy_Architecture_RAG_system.png)
 
 
-### RAG System
-
-![RAG System](/docs/RAG_System.png)
 
 ---
-# Future scope
-- Use message queue to publish events for retrieving response from RAG system
 
 
 
@@ -216,9 +696,9 @@ To parse documents containing Hindi (such as PDFs, scanned pages, or structured 
 # Scope 
 ## V1 - Baseline
 * Only English language supported in Documents 
-* Only extract text 
+* Only extract text from taxt and images
 * Try keeping streaming output, if possible, otherwise keep for future purpose. 
-* Serving layer - vLLM 
+* Serving layer - Ollama
 * Make this conversational - Use LangGraph to make it conversational, persist chat history based on userid. Explore other frameworks & approaches to persist chat history in simplistic manner.
 
 
