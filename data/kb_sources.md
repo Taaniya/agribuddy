@@ -4,10 +4,7 @@
 * [Farmer’s Handbook on Basic Agriculture](https://www.manage.gov.in/publications/farmerbook.pdf)
   * This is a joint initiative to impact farmers with technical knowledge on basic agriculture 
   
-  * **Self-note** - 
-    * While sharing about my project - give examples of people who have fused tech to make practicing agriculture more efficient with natural farming practices
-    Watch videos from agritech - Anushka Jaiswal etc. 
-  * This application will help young people - farmers or to be farmers part time or full time - its for everyone. 
+  
 * [Empowering Farmers: Natural Farming Training Toolkit & Best Practices Guide](https://www.niti.gov.in/sites/default/files/2026-03/Training-Manual-English.pdf)
 * [Farmer's Handbook Sustainable Aquaculture](https://asci-india.com/img/English%20FHB.pdf)
 * [A Farmer friendly handbook for government schemes and programmes](https://www.agriclinics.net/ffhb.pdf)
