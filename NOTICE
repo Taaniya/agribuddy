@@ -1,0 +1,18 @@
+AgriBuddy
+Copyright 2026 Taaniya Arora
+
+This product includes software developed by:
+- Taaniya Arora (https://github.com/taaniya)
+
+Third-party components:
+- Qwen3 Models by Alibaba Cloud (Apache 2.0 License)
+- Docling by IBM Research (MIT License)
+- Weaviate (Apache 2.0 License)
+- LlamaIndex (Apache 2.0 License)
+- Ollama (MIT License)
+- FastAPI (MIT License)
+- Streamlit (Apache 2.0 License)
+- BGE Reranker by BAAI (MIT License)
+
+For detailed third-party license information, please refer to the respective
+project repositories and license files.

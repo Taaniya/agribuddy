@@ -663,29 +663,7 @@ docker compose logs -f celery_worker
 
 ---
 
-## Roadmap
 
-### Current Features (v1.0)
-- ✅ English language document support
-- ✅ PDF parsing with layout awareness
-- ✅ Image parsing for text extraction (OCR support)
-- ✅ Hybrid search (BM25 + HNSW)
-- ✅ BGE reranking for improved retrieval
-- ✅ Streaming responses
-- ✅ Session persistence
-- ✅ Event-driven ingestion
-- ✅ Local LLM inference
-
-### Planned Features (v2.0)
-- 🔄 Hindi language support (Devanagari script)
-- 🔄 Multilingual embedding models
-- 🔄 Matryoshka embeddings for efficiency
-- 🔄 Multi-modal embeddings (image understanding beyond OCR)
-- 🔄 User authentication (Google SSO/OAuth)
-- 🔄 Citation display in responses
-- 🔄 Mobile-responsive UI improvements
-
----
 
 ## License
 
@@ -706,3 +684,39 @@ This project is licensed under the Apache 2.0 License - see the LICENSE file for
 ## Contact
 
 For questions, feedback, or collaboration opportunities, please open an issue on the project repository.
+
+---
+
+## How to Cite
+
+If you use AgriBuddy in your research, project, or publication, please cite it as follows:
+
+**BibTeX:**
+```bibtex
+@software{agribuddy2024,
+  title = {AgriBuddy: AI-Powered Agricultural Knowledge Assistant},
+  author = {Arora, Taaniya},
+  year = {2026},
+  url = {https://github.com/taaniyaarora/AgriBuddy},
+  license = {Apache-2.0}
+}
+```
+
+**APA:**
+```
+Arora, T. (2026). AgriBuddy: AI-Powered Agricultural Knowledge Assistant. GitHub Repository. https://github.com/taaniya/AgriBuddy
+```
+
+**Plain Text:**
+```
+AgriBuddy: AI-Powered Agricultural Knowledge Assistant by Taaniya Arora (2024).
+Available at: https://github.com/taaniya/AgriBuddy
+```
+
+---
+
+## Author
+
+**Taaniya Arora**
+
+AgriBuddy is developed and maintained by Taaniya Arora. For more information, visit the project repository or open an issue.
