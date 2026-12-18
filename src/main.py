@@ -2,9 +2,9 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from llama_index.core.postprocessor import SentenceTransformerRerank
 
 from src.config import settings
-
 from src.retrieval.service import RetrievalService
 from src.services.conversation.service import ConversationService
 from src.api.routers import ingestion as ingestion_router
@@ -41,9 +41,15 @@ async def lifespan(app: FastAPI):
         enable_query_processing=True,
         config=settings
     )
+    reranker = SentenceTransformerRerank(
+        model=settings.reranker_model_name,
+        top_n=settings.rerank_topk,
+    )
+    app.state.reranker = reranker
     app.state.conversation_service = ConversationService(
         retrieval_service=app.state.retrieval_service,
         enable_query_rewrite=True,
+        reranker=reranker
     )
     yield
     logger.info("Shutting down AgriBuddy API...")

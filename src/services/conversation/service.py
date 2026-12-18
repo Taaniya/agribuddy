@@ -4,6 +4,9 @@ import logging
 from uuid import UUID
 from typing import List, Optional, AsyncGenerator
 
+from llama_index.core.schema import QueryBundle, NodeWithScore
+from llama_index.core.postprocessor import SentenceTransformerRerank
+
 from src.config import settings
 from src.models.conversation import ChatRequest, SessionResponse, MessageResponse
 from src.generation.generator import ResponseGenerator
@@ -32,6 +35,7 @@ class ConversationService:
         self,
         retrieval_service: RetrievalService,
         enable_query_rewrite: bool = True,
+        reranker: Optional[SentenceTransformerRerank] = None
     ) -> None:
         """Initialize the conversation service.
         
@@ -39,9 +43,11 @@ class ConversationService:
             retrieval_service: Service for document retrieval
             enable_query_rewrite: Whether to enable query rewriting
         """
-        self._retrieval_service = retrieval_service
-        self._enable_query_rewrite = enable_query_rewrite
-        self._generator = ResponseGenerator()
+        self.retrieval_service = retrieval_service
+        self.enable_query_rewrite = enable_query_rewrite
+        self.generator = ResponseGenerator()
+        self.reranker = reranker
+
         logger.info("ConversationService initialized")
 
     async def process_query(
@@ -77,8 +83,8 @@ class ConversationService:
             with tracer.start_as_current_span(f"process-query", openinference_span_kind='chain') as span:
 
                 # Step 1: Rewrite query if enabled and conversation history is provided
-                if self._enable_query_rewrite and len(conversation_history):
-                    rewritten_query_obj: RewrittenQuery = await self._generator.rewrite_query(
+                if self.enable_query_rewrite and len(conversation_history):
+                    rewritten_query_obj: RewrittenQuery = await self.generator.rewrite_query(
                         query=query,
                         conversation_history=conversation_history
                     )
@@ -90,7 +96,7 @@ class ConversationService:
                     logger.info("Using original query (no rewriting)")
 
                 # Step 2: Retrieve relevant documents
-                retrieved_nodes = await self._retrieval_service.aretrieve(
+                retrieved_nodes: List[NodeWithScore] = await self.retrieval_service.aretrieve(
                     query=rewritten_query,
                     retriever_type=retriever_type,  # type: ignore
                     top_k=top_k,
@@ -99,6 +105,10 @@ class ConversationService:
 
                 logger.info(f"Retrieved {len(retrieved_nodes)} documents")
 
+                if self.reranker:
+                    reranked_nodes = self.rerank(query=rewritten_query,
+                                                 retrieved_nodes=retrieved_nodes)
+                final_context_nodes = reranked_nodes if reranked_nodes else retrieved_nodes
                 # Step 3: Generate response using retrieved context
                 source_metadata = [
                     {
@@ -106,13 +116,13 @@ class ConversationService:
                         "score": node.score if node.score is not None else 0.0,
                         "metadata": node.metadata,
                     }
-                    for node in retrieved_nodes
+                    for node in final_context_nodes
                 ]
 
                 full_response = ""
-                async for token in self._generator.generate(
+                async for token in self.generator.generate(
                     query=rewritten_query,
-                    context=retrieved_nodes,
+                    context=final_context_nodes,
                     source_metadata=source_metadata,
                 ):
                     full_response += token
@@ -225,3 +235,12 @@ class ConversationService:
         success = delete_chat_session(session_id)
         if not success:
             raise Exception("Failed to delete session")
+
+    @tracer.reranker(name="reranking")
+    def rerank(self, query: str, retrieved_nodes: List[NodeWithScore]) -> List[NodeWithScore]:
+        query_bundle = QueryBundle(query)
+        reranked_nodes: List[NodeWithScore] = self.reranker.postprocess_nodes(
+            retrieved_nodes,
+            query_bundle=query_bundle,
+        )
+        return reranked_nodes

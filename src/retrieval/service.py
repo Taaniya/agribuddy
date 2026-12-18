@@ -47,7 +47,7 @@ class RetrievalService:
         """
         self._vector_store_provider = vector_store_provider
         self._default_retriever_type = default_retriever_type
-        self._similarity_top_k = similarity_top_k
+        self.similarity_top_k = similarity_top_k
         self._hybrid_alpha = hybrid_alpha
         self._enable_query_processing = enable_query_processing
         self.config = config
@@ -65,7 +65,7 @@ class RetrievalService:
         if self._vector_retriever is None:
             self._vector_retriever = VectorRetriever(
                 vector_store_provider=self._vector_store_provider,
-                similarity_top_k=self._similarity_top_k,
+                similarity_top_k=self.similarity_top_k,
                 config=self.config
             )
         return self._vector_retriever
@@ -76,7 +76,7 @@ class RetrievalService:
             self._hybrid_retriever = HybridRetriever(
                 config=self.config,
                 vector_store_provider=self._vector_store_provider,
-                similarity_top_k=self._similarity_top_k,
+                similarity_top_k=self.similarity_top_k,
                 alpha=self._hybrid_alpha,
             )
         return self._hybrid_retriever
@@ -141,7 +141,7 @@ class RetrievalService:
         
         return results
 
-    @tracer.llm(name="retrieval-service")
+    @tracer.retriever(name="retrieval-service")
     async def aretrieve(
         self,
         query: str,

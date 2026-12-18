@@ -43,13 +43,13 @@ class HybridRetriever(BaseRetriever):
         """
         self.config = config
         self._vector_store_provider = vector_store_provider
-        self._similarity_top_k = similarity_top_k
+        self.similarity_top_k = similarity_top_k
         self._alpha = alpha
-        self._retriever: Optional[VectorIndexRetriever] = None
+        self.retriever: Optional[VectorIndexRetriever] = None
 
     async def _get_retriever(self) -> VectorIndexRetriever:
         """Get or create the LlamaIndex hybrid retriever."""
-        if self._retriever is None:
+        if self.retriever is None:
             from llama_index.core import VectorStoreIndex
             from llama_index.core.retrievers import VectorIndexRetriever
             
@@ -60,14 +60,14 @@ class HybridRetriever(BaseRetriever):
             # Create base vector retriever with hybrid mode
             vector_retriever = VectorIndexRetriever(
                 index=index,
-                similarity_top_k=self._similarity_top_k,
+                similarity_top_k=self.similarity_top_k,
                 vector_store_query_mode=VectorStoreQueryMode.HYBRID,
                 alpha=self._alpha,
                 embed_model=embed_model
             )
             
-            self._retriever = vector_retriever
-        return self._retriever
+            self.retriever = vector_retriever
+        return self.retriever
 
     async def retrieve(self, query: str, top_k: Optional[int] = None, alpha: Optional[float] = None) -> List[NodeWithScore]:
         """Retrieve relevant nodes using hybrid search.
@@ -95,7 +95,8 @@ class HybridRetriever(BaseRetriever):
         )
         return await retriever.aretrieve(query)
 
-    async def aretrieve(self, query: str, top_k: Optional[int] = None, alpha: Optional[float] = None) -> List[NodeWithScore]:
+    async def aretrieve(self, query: str, top_k: Optional[int] = None,
+                        alpha: Optional[float] = None) -> List[NodeWithScore]:
         """Asynchronously retrieve relevant nodes using hybrid search.
         
         Args:
@@ -123,8 +124,8 @@ class HybridRetriever(BaseRetriever):
 
     async def aclose(self) -> None:
         """Clean up resources including the embedding model HTTP client."""
-        if self._retriever is not None:
-            embed_model = self._retriever._embed_model
+        if self.retriever is not None:
+            embed_model = self.retriever._embed_model
             if hasattr(embed_model, '_async_client') and embed_model._async_client is not None:
                 await embed_model._async_client.close()
-            self._retriever = None
+            self.retriever = None

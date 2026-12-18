@@ -19,8 +19,11 @@ load_dotenv()
 
 # Configuration management via environment variables with defaults
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
+# Ensure /v1 suffix for OpenAI-compatible API
+if not OLLAMA_BASE_URL.endswith("/v1"):
+    OLLAMA_BASE_URL = OLLAMA_BASE_URL.rstrip("/") + "/v1"
 OLLAMA_API_KEY = os.getenv("OLLAMA_API_KEY", "ollama")                  # Placeholder needed for SDK compatibility
-MODEL_NAME = os.getenv("OLLAMA_MODEL", "qwen3:8b")
+MODEL_NAME = os.getenv("OLLAMA_LLM_MODEL") or os.getenv("OLLAMA_MODEL", "qwen3:8b")
 TIMEOUT_SECONDS = float(os.getenv("OLLAMA_TIMEOUT", "120.0"))
 MAX_RETRIES = int(os.getenv("OLLAMA_MAX_RETRIES", "2"))
 

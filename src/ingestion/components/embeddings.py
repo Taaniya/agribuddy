@@ -2,11 +2,11 @@ import logging
 
 from llama_index.embeddings.ollama import OllamaEmbedding
 
-from src.config import settings
+from src.config import Settings
 
 logger = logging.getLogger(__name__)
 
-def build_qwen3_ollama_embedder(config: settings) -> OllamaEmbedding:
+def build_qwen3_ollama_embedder(config: Settings) -> OllamaEmbedding:
     """Initializes local Qwen-3 embedding model via Ollama."""
     logger.info(
         "Initializing OllamaEmbedding with model='%s' at %s",

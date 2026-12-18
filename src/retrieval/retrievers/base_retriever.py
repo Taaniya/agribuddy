@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from typing import List, Optional
-from llama_index.core.schema import NodeWithScore, QueryBundle
+from llama_index.core.schema import NodeWithScore
 
 
 class BaseRetriever(ABC):
@@ -26,12 +26,17 @@ class BaseRetriever(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def aretrieve(self, query: str, top_k: Optional[int] = None) -> List[NodeWithScore]:
+    async def aretrieve(self, query: str,
+                        top_k: Optional[int] = None,
+                        alpha: Optional[int] = None
+                        ) -> List[NodeWithScore]:
         """Asynchronously retrieve relevant nodes for a given query.
 
         Args:
             query: The query string to search for
             top_k: Override the default similarity_top_k if provided
+            alpha: controls the relative weighting between vector search and sparse keyword search.
+                    alpha = 1.0 -> Pure Vector Search, alpha = 0.0 > Pure Keyword Search
 
         Returns:
             List of NodeWithScore objects containing retrieved nodes and their scores

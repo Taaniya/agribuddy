@@ -22,7 +22,7 @@ class Settings(BaseSettings):
 
     # Ollama Qwen-3 Embedding Settings
     ollama_base_url: str = Field(default="http://localhost:11434")
-    ollama_embed_model: str = Field(default="qwen3-embedding:8b")
+    ollama_embed_model: str = Field(default="qwen3-embedding:0.6b")
     embed_batch_size: int = Field(default=16)
     ollama_request_timeout: float = Field(default=30.0)
 
@@ -37,8 +37,11 @@ class Settings(BaseSettings):
     domain_tag: str = Field(default="agriculture")
     chunking_tokenizer_model: str = Field(default="Qwen/Qwen2.5-0.5B")
     retrieval_topk: int = 15
+
     # Retrieval Settings
     default_retriever_type: str = Field(default="hybrid")
+    reranker_model_name: str = Field(default="BAAI/bge-reranker-base")
+    rerank_topk: int = 5
 
     # Redis Settings (Celery broker/backend)
     redis_host: str = Field(default="localhost")
