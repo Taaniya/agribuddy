@@ -275,15 +275,16 @@ Done -
 * Enhancements in handling connections with LLM and Embedding model inference service and closing them when necessary. 
 * Enhancement in chat session management to show previous chats for same session on UI on launching the app.
 * Enhancements in chunking strategy to improve retrieval relevance and import response generation quality.
+* Add reranking
+* Added tracing for retrieval and reranking separately.
+* Update architecture flow diagram and system design to show tools for event driven flow (redis, celery, watchdog etc.)
 
 Next steps -
 * Enable Google SSO / Oauth / Access control
 * Set up UI with 2 buttons - set up (to ingest documents & set up vector and BM25 index), reset to delete the indices from weaviate DB  
 * Set up API for retrieval (for testing purpose) (Test case created)
-* Add reranking
 * Include citations in response on UI
 * Ingest remaining docs in DB
-* Update architecture flow diagram and system design to show tools for event driven flow (redis, celery, watchdog etc.)
 
 
 
