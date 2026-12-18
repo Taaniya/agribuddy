@@ -21,7 +21,6 @@
 https://github.com/user-attachments/assets/4e89eb63-ba57-4970-aaf5-c0974eb148e3
 
 ---
-![AgriBuddy UI](/docs/AgriBuddy_UI.png)
 
 ## Overview
 
