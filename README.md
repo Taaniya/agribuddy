@@ -15,8 +15,12 @@
 
 </div>
 
+## Demo
 ---
 ![AgriBuddy UI](/docs/AgriBuddy_UI.png)
+
+---
+![Demo](/docs/Demo_First_Question.gif)
 
 ## Overview
 
