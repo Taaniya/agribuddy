@@ -79,11 +79,27 @@ AgriBuddy is designed to be your digital farming companion. Whether you're a sma
 
 ### Example Questions You Can Ask
 
-- "What are the eligibility criteria for PM-KISAN scheme?"
-- "How do I prepare Jeevamrut for natural farming?"
-- "What are the symptoms of wheat rust disease?"
-- "What subsidies are available for drip irrigation?"
-- "How do I apply for the Kisan Credit Card?"
+Based on the knowledge base of agricultural handbooks, government schemes, and natural farming guides:
+
+**Government Schemes & Programs:**
+- "What are the eligibility criteria for government agricultural schemes?"
+- "What financial assistance is available for farmers under various government programs?"
+- "How can farmers apply for agricultural credit schemes?"
+
+**Natural Farming Practices:**
+- "What are the key inputs used in natural farming?"
+- "How do I prepare natural farming inputs like Jeevamrut?"
+- "What are the best practices for sustainable natural farming?"
+
+**Crop Protection & Nutrients:**
+- "What are the organic methods for crop protection?"
+- "How can I manage nutrients naturally without chemical fertilizers?"
+- "What are the signs of nutrient deficiency in crops?"
+
+**Basic Agriculture:**
+- "What are the fundamental techniques for basic agriculture?"
+- "How can I improve soil health sustainably?"
+- "What are the key considerations for starting aquaculture?"
 
 ### Getting Started for Farmers
 
