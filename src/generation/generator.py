@@ -20,8 +20,6 @@ from src.utils.logging_config import setup_logging
 from src.utils.tracing import initialize_tracer
 
 
-
-
 tracer = initialize_tracer()
 setup_logging()
 logger = logging.getLogger("generation-service")
@@ -105,7 +103,7 @@ class ResponseGenerator:
                 # response_json = json.loads(llm_response.strip())
                 response_json = json_repair.loads(llm_response.strip())
                 rewritten_query = RewrittenQuery(**response_json)
-                logger.info("Rewritten query: %s", rewritten_query.rewritten_query[:100])
+                logger.info("Rewritten query: %s", rewritten_query.rewritten_query)
                 return rewritten_query
             except (json.JSONDecodeError, ValueError) as e:
                 logger.error("Failed to parse LLM response as RewrittenQuery: %s", str(e))
@@ -140,7 +138,7 @@ class ResponseGenerator:
             Streamed response tokens
         """
         try:
-            logger.info("Generating response for query: %s", query[:100])
+            logger.info("Generating response for query: %s", query)
             
             # Format messages using QA template
             template_messages = QATemplate.format_qa_prompt(

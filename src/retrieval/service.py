@@ -10,9 +10,12 @@ from src.retrieval.retrievers.vector_retriever import VectorRetriever
 from src.retrieval.retrievers.hybrid_retriever import HybridRetriever
 from src.retrieval.query_processor import QueryProcessor
 from src.ingestion.base.store import BaseVectorStoreProvider
+from src.utils.tracing import initialize_tracer
+from src.utils.logging_config import setup_logging
 
+tracer = initialize_tracer()
+setup_logging()
 logger = logging.getLogger(__name__)
-
 
 RetrieverType = Literal["vector", "hybrid"]
 
@@ -138,6 +141,7 @@ class RetrievalService:
         
         return results
 
+    @tracer.llm(name="retrieval-service")
     async def aretrieve(
         self,
         query: str,
