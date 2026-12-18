@@ -155,17 +155,17 @@ flowchart LR
 
     
 
-* **Document Parsing & Ingestion:** Docling — Used for high-fidelity document parsing, layout analysis, and chunk-ready text extraction.
-* **Orchestration & Data Framework:** LlamaIndex — Manages the RAG pipeline data workflow, including data ingestion, node parsing, index management, and query routing.
+* **Document Parsing & Ingestion:** [Docling](https://docling.ai/) — Used for high-fidelity document parsing, layout analysis, and chunk-ready text extraction.
+* **Orchestration & Data Framework:** [LlamaIndex](https://developers.llamaindex.ai/python/framework/) — Manages the RAG pipeline data workflow, including data ingestion, node parsing, index management, and query routing.
 * **Vector Embeddings:** 
   * [Qwen-3-Embedding-0.6B Model](https://ollama.com/library/qwen3-embedding) (`qwen3-embedding:0.6b`) — Generates high-density semantic vector representations of text chunks for indexing and retrieval. This model version is best for high-throughput, low-latency, or edge/CPU deployments. 
   * Outputs up to 1,024 dimensions by default.
-* **Local Inference & Model Serving:** Ollama — Serves as the orchestration layer for running, managing, and containerizing local LLMs and embedding models.
+* **Local Inference & Model Serving:** [Ollama](https://docs.ollama.com/) — Serves as the orchestration layer for running, managing, and containerizing local LLMs and embedding models.
 * **Large Language Model (LLM):** [Qwen3-8B](https://ollama.com/library/qwen3:8b) (4-bit Quantized) — A resource-optimized, quantized local LLM utilized for synthesis, reasoning, and generating the final response.
 * **Reranker:** [BGE Reranker Base](https://huggingface.co/BAAI/bge-reranker-base) — A cross-encoder model that refines retrieval results by re-scoring retrieved chunks based on their relevance to the query. It improves retrieval precision by ranking the top-k results from hybrid search before passing them to the LLM.
-* **Database for hybrid search:** Weaviate - Open-source database capable of running hybrid search in production.  combines BM25 keyword search with HNSW vector indexing using relative score fusion by default.
-* Conversation session persistence - PostGres DB
-* **Event-driven ingestion** - The document ingestion pipeline uses an asynchronous, event-driven architecture composed of three decoupled components: Watchdog (File System Event Listener / Producer), Redis (Message Broker), and Celery (distributed task queue and worker execution layer).
+* **Database for hybrid search:** [Weaviate](https://docs.weaviate.io/deploy/installation-guides/docker-installation) - Open-source database capable of running hybrid search in production. Combines BM25 keyword search with HNSW vector indexing using relative score fusion by default.
+* Conversation session persistence - [PostGreSQL](https://www.postgresql.org/docs/online-resources/), an industry-standard choice for persisting chat messages and sessions for long term memory, support RBAC/Row-Level Security (RLS) for multi-tenant isolation, offers high write scalability.
+* **Event-driven ingestion** - The document ingestion pipeline uses an asynchronous, event-driven architecture composed of three decoupled components: [Watchdog](https://python-watchdog.readthedocs.io/en/stable/) (File System Event Listener / Producer), [Redis](https://www.ibm.com/think/topics/redis) (Message Broker), and [Celery](https://docs.celeryq.dev/en/stable/) (distributed task queue and worker execution layer).
 * **Ingestion Cache Layer** - The ingestion pipeline uses two complementary disk-based caching mechanisms to enable efficient incremental ingestion:
 
   - **`pipeline_cache.json`** - LlamaIndex's ingestion cache that tracks transformation results (parsing, chunking, embedding outputs) to avoid redundant processing of identical document transformations. This stores the results of each transformation step, so if the same document content is processed again, the pipeline can skip expensive operations like embedding generation.
@@ -173,7 +173,7 @@ flowchart LR
   - **`docstore.json`** - LlamaIndex's document store that maintains document hashes and metadata for deduplication. It stores unique identifiers (hashes) for each processed document along with its metadata. Used with `DocstoreStrategy.UPSERTS`, it enables the pipeline to skip documents that have already been indexed in the vector store, preventing duplicate entries and ensuring idempotent ingestion runs.
 
   Together, these caches work in tandem: `docstore.json` identifies which documents have already been processed at the document level, while `pipeline_cache.json` caches the intermediate transformation results. This dual-layer caching reduces the computational overhead and embedding generation costs, which is especially critical for local deployments where embedding generation is resource-intensive. When a new document is added or an existing document is modified, the caches are checked first—only new or changed documents trigger the full parsing, chunking, and embedding pipeline.
-* **Observability & Tracing** - Arize Phoenix provides OpenTelemetry-based observability for monitoring and debugging the RAG pipeline. It traces LLM calls, retrieval operations, and ingestion workflows to help identify performance bottlenecks, evaluate retrieval quality, and debug generation issues. The tracer is initialized with batch mode enabled for production to minimize latency overhead. If Phoenix is unavailable, the system gracefully falls back to a no-op tracer to ensure uninterrupted operation.  
+* **Observability & Tracing** - [Arize Phoenix](https://arize.com/docs/phoenix) provides OpenTelemetry-based observability for monitoring and debugging the RAG pipeline. It traces LLM calls, retrieval operations, and ingestion workflows to help identify performance bottlenecks, evaluate retrieval quality, and debug generation issues. The tracer is initialized with batch mode enabled for production to minimize latency overhead. If Phoenix is unavailable, the system gracefully falls back to a no-op tracer to ensure uninterrupted operation.  
 
 ## Core architectural advantages: -
 
@@ -657,18 +657,6 @@ sequenceDiagram
 ---
 **Future scope**
 - Include documents in Hindi text (Include language detection, separate doc parser , and language translation to convert to English)
-
-
-
-## Online Architecture Flow
-
----
-
-![High Level Architecture Flow](docs/AgriBuddy_Architecture_HLD.png)
-
-
-
-![High Level Architecture Flow](docs/AgriBuddy_Architecture_RAG_system.png)
 
 
 

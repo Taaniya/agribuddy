@@ -1,4 +1,4 @@
-# AgriBuddy - AI-Powered Agricultural Knowledge Assistant
+# AgriBuddy: AI-Powered Agricultural Knowledge Assistant
 
 ## Prerequisites
 
@@ -58,6 +58,12 @@ celery -A src.ingestion.tasks.celery_app worker --loglevel=info
 
 ```bash
 python -m src.ingestion.watcher
+```
+
+8. Start Phoenix server for monitoring and debugging - 
+
+```aiignore
+phoenix serve
 ```
 
 This monitors the `data/handbooks/` directory for file changes and pushes ingestion tasks to the Redis queue processed by Celery.
