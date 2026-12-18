@@ -77,5 +77,41 @@ Farming and agricultural policies frequently feature localized terms, crop names
   * You are deploying an API or SaaS application meant to serve multiple users or concurrent AI agents at the same time. 
   * You have access to server-class GPUs and need maximum hardware utilization, low latency, and high throughput. 
   * Tip: Many developers prototype their app locally using Ollama and seamlessly switch the base URL/client to vLLM when deploying to production, as both support OpenAI-compatible APIs.
-  
+
+## Reranker choice for retrieval refinement
+
+### Why choose BGE Reranker over Qwen3 Reranker?
+
+The BGE (BAAI General Embedding) Reranker Base model was selected over Qwen3-based rerankers for several key reasons:
+
+| Selection Factor | Qwen3 Reranker | BGE Reranker Base | Winner |
+|------------------|----------------|-------------------|--------|
+| Model Size | ~1B+ parameters | ~278M parameters | BGE (Lighter) |
+| Inference Speed | Slower due to larger size | Faster inference | BGE |
+| Memory Footprint | Higher RAM/VRAM usage | Lower memory footprint | BGE |
+| RAG-Specific Optimization | General-purpose | Specifically trained for reranking | BGE |
+| Cross-Encoder Architecture | Yes | Yes | Tie |
+| Local Deployment Feasibility | Challenging on 16GB RAM | Feasible on 16GB RAM | BGE |
+
+### Key Advantages of BGE Reranker Base
+
+1. **Resource Efficiency**: At ~278M parameters, BGE Reranker Base is significantly lighter than Qwen3 rerankers, making it suitable for local deployment on constrained hardware (16GB RAM MacBook M1).
+
+2. **RAG-Optimized Training**: BGE models are specifically trained on large-scale retrieval-augmented generation datasets, making them highly effective at ranking retrieved chunks for RAG applications.
+
+3. **Cross-Encoder Architecture**: Uses a cross-encoder approach that jointly encodes the query and document pair, providing more accurate relevance scores than bi-encoder models.
+
+4. **Proven Performance**: BGE rerankers consistently achieve state-of-the-art results on benchmark datasets like MS MARCO and BEIR, demonstrating strong retrieval quality improvements.
+
+5. **Easy Integration**: Seamlessly integrates with LlamaIndex's reranking pipeline and can be loaded via Hugging Face transformers without complex setup.
+
+### Reranking Pipeline Flow
+
+The reranker operates after hybrid search retrieval:
+1. Weaviate returns top-k chunks (e.g., 15) from BM25 + HNSW hybrid search
+2. BGE Reranker re-scores these chunks based on query-document relevance
+3. Top reranked chunks (e.g., 5) are passed to the LLM for response generation
+
+This two-stage approach improves retrieval precision while maintaining acceptable latency for local deployment.
+
 ## Weaviate for Hybrid Search

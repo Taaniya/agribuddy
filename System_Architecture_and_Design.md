@@ -28,6 +28,10 @@ graph TB
         Embedding[Qwen3-Embedding<br/>via Ollama]
     end
 
+    subgraph "Reranking Layer"
+        BGE[BGE Reranker<br/>bge-reranker-base]
+    end
+
     subgraph "Vector Database"
         Weaviate[(Weaviate<br/>Hybrid Search<br/>BM25 + HNSW)]
     end
@@ -75,7 +79,8 @@ graph TB
     Docs --> Watchdog
 
     Router2 -->|Query| Weaviate
-    Weaviate -->|Retrieved Chunks| API
+    Weaviate -->|Retrieved Chunks| BGE
+    BGE -->|Reranked Chunks| API
     API -->|Generate Response| Ollama
     Ollama --> QwenLLM
     QwenLLM --> API
@@ -98,6 +103,7 @@ graph TB
     style DocStore fill:#f5f5f5
     style Phoenix fill:#ffe1ff
     style Docs fill:#f5f5f5
+    style BGE fill:#ffe1ff
 ```
 
 ## Tech Stack by Functional Layers
@@ -128,10 +134,12 @@ flowchart LR
         N --> O[Qwen3-Embedding]
         O --> P[Weaviate Hybrid Search]
         P --> Q[Retrieved Chunks]
-        Q --> R[Qwen3-8B LLM]
-        R --> S[Generated Response]
-        S --> L
-        L --> T[PostgreSQL<br/>Save Session]
+        Q --> R[BGE Reranker]
+        R --> S[Reranked Chunks]
+        S --> T[Qwen3-8B LLM]
+        T --> U[Generated Response]
+        U --> L
+        L --> V[PostgreSQL<br/>Save Session]
         L --> K
     end
 
@@ -142,6 +150,7 @@ flowchart LR
     style L fill:#fff4e1
     style M fill:#e1ffe1
     style S fill:#e1ffe1
+    style U fill:#e1ffe1
 ```
 
     
@@ -153,6 +162,7 @@ flowchart LR
   * Outputs up to 1,024 dimensions by default.
 * **Local Inference & Model Serving:** Ollama — Serves as the orchestration layer for running, managing, and containerizing local LLMs and embedding models.
 * **Large Language Model (LLM):** [Qwen3-8B](https://ollama.com/library/qwen3:8b) (4-bit Quantized) — A resource-optimized, quantized local LLM utilized for synthesis, reasoning, and generating the final response.
+* **Reranker:** [BGE Reranker Base](https://huggingface.co/BAAI/bge-reranker-base) — A cross-encoder model that refines retrieval results by re-scoring retrieved chunks based on their relevance to the query. It improves retrieval precision by ranking the top-k results from hybrid search before passing them to the LLM.
 * **Database for hybrid search:** Weaviate - Open-source database capable of running hybrid search in production.  combines BM25 keyword search with HNSW vector indexing using relative score fusion by default.
 * Conversation session persistence - PostGres DB
 * **Event-driven ingestion** - The document ingestion pipeline uses an asynchronous, event-driven architecture composed of three decoupled components: Watchdog (File System Event Listener / Producer), Redis (Message Broker), and Celery (distributed task queue and worker execution layer).
@@ -612,6 +622,7 @@ sequenceDiagram
     participant Postgres as PostgreSQL
     participant Weaviate as Weaviate DB
     participant Embedding as Qwen3-Embedding
+    participant BGE as BGE Reranker
     participant Ollama as Ollama Server
     participant QwenLLM as Qwen3-8B LLM
 
@@ -628,6 +639,9 @@ sequenceDiagram
 
     API->>Weaviate: Hybrid Search (BM25 + Vector)
     Weaviate-->>API: Retrieved Chunks
+
+    API->>BGE: Rerank Chunks
+    BGE-->>API: Reranked Chunks
 
     API->>Ollama: Generate Response (Context + Query + History)
     Ollama->>QwenLLM: Inference
