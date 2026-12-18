@@ -17,10 +17,11 @@
 
 ## Demo
 ---
-![AgriBuddy UI](/docs/AgriBuddy_UI.png)
+
+https://github.com/user-attachments/assets/3dd49518-06c6-417e-b12c-e4a8a9c5d97c
 
 ---
-![Demo](/docs/Demo_First_Question.gif)
+![AgriBuddy UI](/docs/AgriBuddy_UI.png)
 
 ## Overview
 
