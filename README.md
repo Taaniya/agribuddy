@@ -693,7 +693,7 @@ If you use AgriBuddy in your research, project, or publication, please cite it a
 
 **BibTeX:**
 ```bibtex
-@software{agribuddy2024,
+@software{agribuddy2026,
   title = {AgriBuddy: AI-Powered Agricultural Knowledge Assistant},
   author = {Arora, Taaniya},
   year = {2026},
@@ -709,7 +709,7 @@ Arora, T. (2026). AgriBuddy: AI-Powered Agricultural Knowledge Assistant. GitHub
 
 **Plain Text:**
 ```
-AgriBuddy: AI-Powered Agricultural Knowledge Assistant by Taaniya Arora (2024).
+AgriBuddy: AI-Powered Agricultural Knowledge Assistant by Taaniya Arora (2026).
 Available at: https://github.com/taaniya/AgriBuddy
 ```
 
